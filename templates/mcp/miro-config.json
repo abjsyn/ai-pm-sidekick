@@ -7,7 +7,7 @@
         "mcp-server-miro"
       ],
       "env": {
-        "MIRO_ACCESS_TOKEN": "your_miro_access_token"
+        "MIRO_ACCESS_TOKEN": "${MIRO_ACCESS_TOKEN}"
       }
     }
   }

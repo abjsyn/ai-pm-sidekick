@@ -162,13 +162,13 @@ Connect the Sidekick directly to your team's production tool stack using the Mod
 
 | Tool | Supported Workflows | MCP Server Package |
 | :--- | :--- | :--- |
-| **Atlassian (Jira)** | Backlog sync, epic generation, ticket creation, status updates | `npx -y @atlassian/mcp` |
-| **Atlassian (Confluence)**| PRD publishing, engineering spec updates, space page creation | `npx -y @atlassian/mcp` |
+| **Atlassian (Jira & Confluence)** | Backlog sync, epic/story creation, PRD & spec publishing | `npx -y @modelcontextprotocol/server-atlassian` |
 | **Linear** | Cycle tracking, project sync, INVEST story creation, triage queues | `npx -y mcp-server-linear` |
 | **GitHub Issues** | Bi-directional issue sync, milestone mapping, label assignment | `npx -y @modelcontextprotocol/server-github` |
 | **Figma** | Design file inspection, component discovery, canvas comments | `npx -y @figma/mcp` |
-| **Miro** | Sticky note brainstorming, OST visual maps, roadmap exports | `npx -y @miro/mcp` |
+| **Miro** | Sticky note brainstorming, OST visual maps, roadmap exports | `npx -y mcp-server-miro` |
 | **Notion** | Research database syncing, product wiki publishing, PDR logs | `npx -y @notionhq/notion-mcp-server` |
+| **Google Stitch** | Atelier UI workspace generation & design token streaming | `npx -y @_davideast/stitch-mcp proxy` |
 
 ---
 

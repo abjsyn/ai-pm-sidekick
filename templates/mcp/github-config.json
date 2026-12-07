@@ -7,9 +7,9 @@
         "@modelcontextprotocol/server-github"
       ],
       "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "your_github_personal_access_token_here",
-        "GITHUB_OWNER": "your_github_owner_or_org",
-        "GITHUB_REPO": "your_github_repo_name"
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}",
+        "GITHUB_OWNER": "${GITHUB_OWNER}",
+        "GITHUB_REPO": "${GITHUB_REPO}"
       }
     }
   }

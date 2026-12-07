@@ -12,6 +12,8 @@ import os
 import sys
 import json
 import re
+import hmac
+import secrets
 import argparse
 import shutil
 import subprocess
@@ -30,6 +32,7 @@ UI_STITCH_DIR = UI_DIR / "stitch"
 UI_SPECS_DIR = UI_DIR / "specs"
 UI_MAIN_FILE = UI_VIEWS_DIR / "pm-command-center.html"
 MOCKUP_FILE = UI_MAIN_FILE  # Backwards compatibility alias
+ASSETS_DIR = ROOT_DIR / "assets"
 SKILLS_DIR = ROOT_DIR / "skills"
 DOCS_DIR = ROOT_DIR / "docs"
 TEMPLATES_DIR = ROOT_DIR / "templates"
@@ -38,10 +41,33 @@ CONTEXT_DIR = ROOT_DIR / ".context"
 ENV_FILE = ROOT_DIR / ".env"
 ENV_EXAMPLE = ROOT_DIR / ".env.example"
 DIST_DIR = ROOT_DIR / "dist"
+CURRENT_HOST = "127.0.0.1"
 CURRENT_PORT = 3000
+SESSION_TOKEN = secrets.token_urlsafe(32)
+ALLOW_UNSAFE_CLI_EXEC = False
 
-def parse_env_file():
-    target = ENV_FILE if ENV_FILE.exists() else ENV_EXAMPLE
+PLACEHOLDER_TOKENS = (
+    "your_atlassian_api_token_here",
+    "your_github_personal_access_token_here",
+    "your_linear_api_key_here",
+    "your_figma_personal_access_token_here",
+    "your_miro_access_token_here",
+    "your_notion_api_token_here",
+    "your_stitch_api_key_here",
+)
+
+def _is_configured_secret(val):
+    if not val or not isinstance(val, str):
+        return False
+    s = val.strip()
+    if not s or "••••" in s or s.endswith("..."):
+        return False
+    low = s.lower()
+    if low.startswith("your_") or s in PLACEHOLDER_TOKENS or (s.startswith("${") and s.endswith("}")):
+        return False
+    return True
+
+def _read_env_path(target):
     env_vars = {}
     if target.exists():
         with open(target, "r", encoding="utf-8") as f:
@@ -54,34 +80,74 @@ def parse_env_file():
                     env_vars[k.strip()] = v.strip().strip("'\"")
     return env_vars
 
+def parse_env_file():
+    if ENV_FILE.exists():
+        return _read_env_path(ENV_FILE)
+    return _read_env_path(ENV_EXAMPLE)
+
 def write_env_file(data):
-    current = parse_env_file()
-    # Merge existing env with incoming data
-    user_name = data.get('user_name', current.get('USER_NAME', 'Paula (Lead PM)'))
-    user_email = data.get('user_email', current.get('USER_EMAIL', 'paula.pm@company.com'))
-    persona = data.get('persona', current.get('DEFAULT_PERSONA', 'paula'))
-    prd_mode = data.get('prd_mode', current.get('DEFAULT_PRD_MODE', 'standard'))
-    ac_format = data.get('ac_format', current.get('DEFAULT_AC_FORMAT', 'gherkin'))
-    story_scale = data.get('story_scale', current.get('DEFAULT_STORY_SCALE', 'fibonacci'))
-    ui_theme = data.get('ui_theme', current.get('DEFAULT_UI_THEME', 'stitch'))
+    current = _read_env_path(ENV_FILE)
+    example_defaults = _read_env_path(ENV_EXAMPLE)
+    clear_secrets = set(data.get("clear_secrets") or [])
 
-    atlassian_host = data.get('atlassian_host', current.get('ATLASSIAN_HOST', ''))
-    atlassian_email = data.get('atlassian_email', current.get('ATLASSIAN_EMAIL', ''))
-    atlassian_token = data.get('atlassian_token', current.get('ATLASSIAN_API_TOKEN', ''))
-    github_token = data.get('github_token', current.get('GITHUB_PERSONAL_ACCESS_TOKEN', ''))
-    github_owner = data.get('github_owner', current.get('GITHUB_OWNER', ''))
-    github_repo = data.get('github_repo', current.get('GITHUB_REPO', ''))
-    figma_token = data.get('figma_token', current.get('FIGMA_ACCESS_TOKEN', ''))
-    miro_token = data.get('miro_token', current.get('MIRO_ACCESS_TOKEN', ''))
-    notion_token = data.get('notion_token', current.get('NOTION_API_TOKEN', ''))
-    notion_page = data.get('notion_page', current.get('NOTION_ROOT_PAGE_ID', ''))
-    stitch_token = data.get('stitch_token', current.get('STITCH_API_KEY', ''))
+    def pick_value(payload_key, env_key, fallback=""):
+        if payload_key in data and data[payload_key] is not None:
+            return str(data[payload_key]).strip()
+        if env_key in current:
+            return current[env_key]
+        return example_defaults.get(env_key, fallback)
 
-    gemini_key = data.get('gemini_api_key', current.get('GEMINI_API_KEY', ''))
-    anthropic_key = data.get('anthropic_api_key', current.get('ANTHROPIC_API_KEY', ''))
-    openai_key = data.get('openai_api_key', current.get('OPENAI_API_KEY', ''))
-    default_llm_provider = data.get('default_llm_provider', current.get('DEFAULT_LLM_PROVIDER', 'gemini'))
-    active_engine = data.get('active_engine', current.get('ACTIVE_ENGINE', ''))
+    def pick_secret(payload_keys, env_key):
+        if isinstance(payload_keys, str):
+            payload_keys = (payload_keys,)
+        if env_key in clear_secrets or any(
+            pk in clear_secrets or bool(data.get(f"clear_{pk}")) for pk in payload_keys
+        ):
+            return ""
+        for pk in payload_keys:
+            if pk in data and isinstance(data[pk], str):
+                candidate = data[pk].strip()
+                # Ignore empty password inputs, masked previews, or truncated/dummy tokens
+                if _is_configured_secret(candidate):
+                    return candidate
+        existing = current.get(env_key, "")
+        return existing if _is_configured_secret(existing) else ""
+
+    user_name = pick_value("user_name", "USER_NAME", "Paula (Lead PM)")
+    user_email = pick_value("user_email", "USER_EMAIL", "paula.pm@company.com")
+    persona = pick_value("persona", "DEFAULT_PERSONA", "paula")
+    prd_mode = pick_value("prd_mode", "DEFAULT_PRD_MODE", "standard")
+    ac_format = pick_value("ac_format", "DEFAULT_AC_FORMAT", "gherkin")
+    story_scale = pick_value("story_scale", "DEFAULT_STORY_SCALE", "fibonacci")
+    ui_theme = pick_value("ui_theme", "DEFAULT_UI_THEME", "stitch")
+
+    atlassian_host = pick_value("atlassian_host", "ATLASSIAN_HOST", "")
+    atlassian_email = pick_value("atlassian_email", "ATLASSIAN_EMAIL", "")
+    atlassian_token = pick_secret("atlassian_token", "ATLASSIAN_API_TOKEN")
+    github_token = pick_secret("github_token", "GITHUB_PERSONAL_ACCESS_TOKEN")
+    github_owner = pick_value("github_owner", "GITHUB_OWNER", "")
+    github_repo = pick_value("github_repo", "GITHUB_REPO", "")
+    linear_key = pick_secret(("linear_token", "linear_api_key"), "LINEAR_API_KEY")
+    figma_token = pick_secret("figma_token", "FIGMA_ACCESS_TOKEN")
+    miro_token = pick_secret("miro_token", "MIRO_ACCESS_TOKEN")
+    notion_token = pick_secret("notion_token", "NOTION_API_TOKEN")
+    notion_page = pick_value("notion_page", "NOTION_ROOT_PAGE_ID", "")
+    stitch_token = pick_secret("stitch_token", "STITCH_API_KEY")
+
+    gemini_key = pick_secret("gemini_api_key", "GEMINI_API_KEY")
+    anthropic_key = pick_secret("anthropic_api_key", "ANTHROPIC_API_KEY")
+    openai_key = pick_secret("openai_api_key", "OPENAI_API_KEY")
+    default_llm_provider = pick_value("default_llm_provider", "DEFAULT_LLM_PROVIDER", "gemini")
+    active_engine = pick_value("active_engine", "ACTIVE_ENGINE", "")
+
+    managed_keys = {
+        "ACTIVE_ENGINE", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
+        "DEFAULT_LLM_PROVIDER", "ATLASSIAN_HOST", "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN",
+        "GITHUB_PERSONAL_ACCESS_TOKEN", "GITHUB_OWNER", "GITHUB_REPO", "LINEAR_API_KEY",
+        "FIGMA_ACCESS_TOKEN", "MIRO_ACCESS_TOKEN", "NOTION_API_TOKEN", "NOTION_ROOT_PAGE_ID",
+        "STITCH_API_KEY", "USER_NAME", "USER_EMAIL", "DEFAULT_PERSONA",
+        "DEFAULT_PRD_MODE", "DEFAULT_AC_FORMAT", "DEFAULT_STORY_SCALE", "DEFAULT_UI_THEME",
+    }
 
     lines = [
         "# AI PM Sidekick — Credentials & User Preferences",
@@ -103,6 +169,9 @@ def write_env_file(data):
         f"GITHUB_PERSONAL_ACCESS_TOKEN={github_token}",
         f"GITHUB_OWNER={github_owner}",
         f"GITHUB_REPO={github_repo}",
+        "",
+        "# --- Linear (Cycles, Projects & Issues) ---",
+        f"LINEAR_API_KEY={linear_key}",
         "",
         "# --- Figma ---",
         f"FIGMA_ACCESS_TOKEN={figma_token}",
@@ -127,10 +196,46 @@ def write_env_file(data):
         f"DEFAULT_AC_FORMAT={ac_format}",
         f"DEFAULT_STORY_SCALE={story_scale}",
         f"DEFAULT_UI_THEME={ui_theme}",
-        ""
     ]
+
+    extra_items = [(k, v) for k, v in current.items() if k not in managed_keys]
+    if extra_items:
+        lines.append("")
+        lines.append("# --- Custom Workspace Variables ---")
+        for k, v in extra_items:
+            lines.append(f"{k}={v}")
+
+    lines.append("")
     with open(ENV_FILE, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
+
+DEFAULT_MEMORY_GOVERNANCE = {
+    "mode": "inbox",
+    "inbox_dir": ".context/.inbox",
+    "protected_files": [
+        ".context/product.md",
+        ".context/strategy-and-constraints.md",
+        ".context/decisions.md",
+    ],
+    "direct_append_files": [
+        ".context/discovery.md",
+        ".context/architecture.md",
+        ".context/conventions.md",
+    ],
+    "compaction": {
+        "max_tokens_per_file": 4000,
+        "chars_per_token_estimate": 4,
+        "preserve_recent_entries": 5,
+    },
+}
+
+def _strip_yaml_scalar(raw_val):
+    val = raw_val.split("#")[0].strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        val = val[1:-1]
+    if val.isdigit():
+        return int(val)
+    return val
 
 def parse_harness_config():
     config_file = CONTEXT_DIR / "harness-config.yaml"
@@ -138,36 +243,79 @@ def parse_harness_config():
         "mode": "standalone",
         "default_tier": "standard",
         "operating_model": "scrum",
-        "favorite_skills": ["create-prd", "create-user-stories", "refine-user-stories", "create-mockup", "recommend-framework", "sync-jira"],
+        "favorite_skills": ["create-prd", "create-user-stories", "refine-user-stories", "create-mockup", "recommend-framework", "sync-backlog"],
         "active_frameworks": ["ost", "wardley", "toc", "rice", "wsjf", "shape-up", "scrum-sprint-delivery", "gist-planning"],
-        "mcp_enabled": ["atlassian", "github", "figma", "miro", "notion", "stitch"]
+        "mcp_enabled": ["atlassian", "github", "linear", "figma", "miro", "notion", "stitch"],
+        "memory_governance": json.loads(json.dumps(DEFAULT_MEMORY_GOVERNANCE)),
     }
     if not config_file.exists():
         return config
-    
+
     content = config_file.read_text(encoding="utf-8")
-    cur_list = None
-    for line in content.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
+    top_key = None
+    nested_section = None
+    nested_subkey = None
+
+    for raw_line in content.splitlines():
+        if not raw_line.strip() or raw_line.lstrip().startswith("#"):
             continue
-        if ":" in line and not line.startswith("-"):
-            k, v = line.split(":", 1)
-            k = k.strip()
-            v = v.split("#")[0].strip()
-            if v:
-                config[k] = v
-                cur_list = None
-            else:
-                cur_list = k
-                config[cur_list] = []
-        elif line.startswith("-") and cur_list:
-            item = line[1:].split("#")[0].strip()
-            if item:
-                config[cur_list].append(item)
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        stripped = raw_line.strip()
+
+        if indent == 0:
+            nested_section = None
+            nested_subkey = None
+            if ":" in stripped and not stripped.startswith("-"):
+                k, v = stripped.split(":", 1)
+                k = k.strip()
+                val_clean = v.split("#")[0].strip()
+                if val_clean:
+                    config[k] = _strip_yaml_scalar(v)
+                    top_key = None
+                else:
+                    top_key = k
+                    if k == "memory_governance":
+                        nested_section = "memory_governance"
+                        if not isinstance(config.get("memory_governance"), dict):
+                            config["memory_governance"] = json.loads(json.dumps(DEFAULT_MEMORY_GOVERNANCE))
+                    else:
+                        config[k] = []
+        elif nested_section == "memory_governance":
+            mg = config["memory_governance"]
+            if stripped.startswith("-"):
+                item_val = _strip_yaml_scalar(stripped[1:])
+                if item_val != "" and nested_subkey and isinstance(mg.get(nested_subkey), list):
+                    mg[nested_subkey].append(str(item_val))
+            elif ":" in stripped:
+                k, v = stripped.split(":", 1)
+                k = k.strip()
+                val_clean = v.split("#")[0].strip()
+                if indent == 2:
+                    if val_clean:
+                        mg[k] = _strip_yaml_scalar(v)
+                        nested_subkey = None
+                    else:
+                        nested_subkey = k
+                        mg[k] = {} if k == "compaction" else []
+                elif indent >= 4 and nested_subkey == "compaction":
+                    if not isinstance(mg.get("compaction"), dict):
+                        mg["compaction"] = {}
+                    if val_clean:
+                        mg["compaction"][k] = _strip_yaml_scalar(v)
+        else:
+            if stripped.startswith("-") and top_key and isinstance(config.get(top_key), list):
+                item_val = _strip_yaml_scalar(stripped[1:])
+                if item_val != "":
+                    config[top_key].append(str(item_val))
+
     return config
 
 def serialize_harness_config(config):
+    mg = config.get("memory_governance")
+    if not isinstance(mg, dict):
+        mg = DEFAULT_MEMORY_GOVERNANCE
+    comp = mg.get("compaction") if isinstance(mg.get("compaction"), dict) else DEFAULT_MEMORY_GOVERNANCE["compaction"]
+
     lines = [
         "# ==============================================================================",
         "# AI PM Sidekick — Harness Configuration",
@@ -198,21 +346,35 @@ def serialize_harness_config(config):
     for s in config.get("favorite_skills", []):
         lines.append(f"  - {s}")
     lines.append("")
-    lines.append("# Active Product Strategy, Discovery, Prioritization, and Operations Frameworks:")
+    lines.append("# Active Product Strategy, Discovery, Prioritization, and Operations Frameworks (24 Modular Frameworks):")
     lines.append("#   Strategy:")
     lines.append("#     - wardley: Wardley Value Chain Evolution Mapping")
     lines.append("#     - toc: Theory of Constraints (Goldratt bottleneck identification)")
+    lines.append("#     - working-backwards-prfaq: Amazon PR/FAQ Press Release & FAQs")
+    lines.append("#     - north-star-metric-tree: North Star & Input Metric Tree")
+    lines.append("#     - product-positioning: April Dunford 5-component positioning engine")
+    lines.append("#     - seven-powers-moats: Hamilton Helmer structural defensibility analysis")
+    lines.append("#     - pricing-and-packaging: Van Westendorp & Good-Better-Best tiering")
     lines.append("#   Discovery:")
     lines.append("#     - ost: Opportunity Solution Tree (Teresa Torres continuous discovery)")
     lines.append("#     - jtbd-and-mom-test: Jobs-to-be-Done & The Mom Test customer interviews")
+    lines.append("#     - assumption-mapping: 4 Lenses (Desirability, Feasibility, Viability, Usability) & RAT")
+    lines.append("#     - experiment-selector: Osterwalder 44-Experiment Selector & Sequencing Engine")
+    lines.append("#     - aarrr-and-growth-loops: Pirate metrics funnel diagnostics & compounding growth loops")
     lines.append("#   Prioritization:")
     lines.append("#     - rice: Reach, Impact, Confidence, Effort scoring")
     lines.append("#     - wsjf: Weighted Shortest Job First (Cost of Delay / Duration)")
     lines.append("#     - kano-model: Kano Customer Delight & Hygiene analysis")
+    lines.append("#     - ice-and-value-effort: ICE Scoring + 2x2 Value vs Effort matrix")
+    lines.append("#     - opportunity-scoring: Ulwick / Olsen Opportunity formula (Importance vs Satisfaction)")
+    lines.append("#     - moscow-scope-negotiation: Must/Should/Could/Won't boundaries & Buy-a-Feature")
     lines.append("#   Operations:")
     lines.append("#     - scrum-sprint-delivery: Sprint Goal, INVEST Stories & Velocity Slicing")
     lines.append("#     - shape-up: Basecamp Shaped Pitches, Appetite Budgeting & Hill Charts")
     lines.append("#     - gist-planning: Goals, Ideas, Step-projects, Tasks")
+    lines.append("#     - user-story-mapping: Jeff Patton narrative backbone & Walking Skeleton release slices")
+    lines.append("#     - pre-mortem-tigers: Shreyas Doshi failure simulation (Tigers, Paper Tigers, Elephants)")
+    lines.append("#     - kanban-continuous-flow: Little's Law continuous flow, WIP limits & SLE")
     lines.append("active_frameworks:")
     for f in config.get("active_frameworks", []):
         lines.append(f"  - {f}")
@@ -222,6 +384,7 @@ def serialize_harness_config(config):
     mcp_comments = {
         "atlassian": "Jira & Confluence",
         "github": "GitHub Issues, PRs, & Milestones",
+        "linear": "Linear Issues, Cycles, Projects & Triage",
         "figma": "UI design files & comments",
         "miro": "Visual whiteboards & sticky notes",
         "notion": "Product wikis & database sync",
@@ -233,6 +396,22 @@ def serialize_harness_config(config):
             lines.append(f"  - {m}  # {comment}")
         else:
             lines.append(f"  - {m}")
+
+    lines.append("")
+    lines.append("# Memory Governance & Context Compaction:")
+    lines.append("memory_governance:")
+    lines.append(f'  mode: "{mg.get("mode", "inbox")}" # Options: "inbox" (human-gated staging) | "direct" (auto-overwrite)')
+    lines.append(f'  inbox_dir: "{mg.get("inbox_dir", ".context/.inbox")}"')
+    lines.append("  protected_files:")
+    for pf in mg.get("protected_files", DEFAULT_MEMORY_GOVERNANCE["protected_files"]):
+        lines.append(f'    - "{pf}"')
+    lines.append("  direct_append_files:")
+    for df in mg.get("direct_append_files", DEFAULT_MEMORY_GOVERNANCE["direct_append_files"]):
+        lines.append(f'    - "{df}"')
+    lines.append("  compaction:")
+    lines.append(f'    max_tokens_per_file: {comp.get("max_tokens_per_file", 4000)}')
+    lines.append(f'    chars_per_token_estimate: {comp.get("chars_per_token_estimate", 4)}')
+    lines.append(f'    preserve_recent_entries: {comp.get("preserve_recent_entries", 5)}')
     lines.append("")
     return "\n".join(lines)
 
@@ -250,7 +429,15 @@ def write_harness_config(updates):
         current["active_frameworks"] = [str(x) for x in updates["active_frameworks"]]
     if "mcp_enabled" in updates and isinstance(updates["mcp_enabled"], list):
         current["mcp_enabled"] = [str(x) for x in updates["mcp_enabled"]]
-        
+    if "memory_governance" in updates and isinstance(updates["memory_governance"], dict):
+        merged_mg = current.get("memory_governance", json.loads(json.dumps(DEFAULT_MEMORY_GOVERNANCE)))
+        for k, v in updates["memory_governance"].items():
+            if k == "compaction" and isinstance(v, dict):
+                merged_mg.setdefault("compaction", {}).update(v)
+            else:
+                merged_mg[k] = v
+        current["memory_governance"] = merged_mg
+
     yaml_text = serialize_harness_config(current)
     config_file = CONTEXT_DIR / "harness-config.yaml"
     config_file.write_text(yaml_text, encoding="utf-8")
@@ -266,41 +453,55 @@ def get_mcp_status():
             mcp_servers = mcp_data.get("mcpServers", {})
         except Exception:
             pass
-            
+
+    atl_host = env_vars.get("ATLASSIAN_HOST", "")
+    atl_token = env_vars.get("ATLASSIAN_API_TOKEN", "")
+    gh_token = env_vars.get("GITHUB_PERSONAL_ACCESS_TOKEN", "")
+    lin_token = env_vars.get("LINEAR_API_KEY", "")
+    fig_token = env_vars.get("FIGMA_ACCESS_TOKEN", "")
+    miro_token = env_vars.get("MIRO_ACCESS_TOKEN", "")
+    not_token = env_vars.get("NOTION_API_TOKEN", "")
+    sti_token = env_vars.get("STITCH_API_KEY", "")
+
     return {
         "atlassian": {
-            "configured": bool(env_vars.get("ATLASSIAN_HOST") and "your-domain" not in env_vars.get("ATLASSIAN_HOST", "") and env_vars.get("ATLASSIAN_API_TOKEN")),
-            "host": env_vars.get("ATLASSIAN_HOST", "Not configured"),
+            "configured": bool(atl_host and "your-domain" not in atl_host and _is_configured_secret(atl_token)),
+            "host": atl_host or "Not configured",
             "email": env_vars.get("ATLASSIAN_EMAIL", "Not configured"),
-            "has_token": bool(env_vars.get("ATLASSIAN_API_TOKEN")),
+            "has_token": _is_configured_secret(atl_token),
             "in_mcp_json": "atlassian" in mcp_servers
         },
         "github": {
-            "configured": bool(env_vars.get("GITHUB_PERSONAL_ACCESS_TOKEN") and "your_github" not in env_vars.get("GITHUB_PERSONAL_ACCESS_TOKEN", "")),
-            "has_token": bool(env_vars.get("GITHUB_PERSONAL_ACCESS_TOKEN")),
+            "configured": _is_configured_secret(gh_token),
+            "has_token": _is_configured_secret(gh_token),
             "owner": env_vars.get("GITHUB_OWNER", ""),
             "repo": env_vars.get("GITHUB_REPO", ""),
             "in_mcp_json": "github" in mcp_servers
         },
+        "linear": {
+            "configured": _is_configured_secret(lin_token),
+            "has_token": _is_configured_secret(lin_token),
+            "in_mcp_json": "linear" in mcp_servers
+        },
         "figma": {
-            "configured": bool(env_vars.get("FIGMA_ACCESS_TOKEN") and "your_figma" not in env_vars.get("FIGMA_ACCESS_TOKEN", "")),
-            "has_token": bool(env_vars.get("FIGMA_ACCESS_TOKEN")),
+            "configured": _is_configured_secret(fig_token),
+            "has_token": _is_configured_secret(fig_token),
             "in_mcp_json": "figma" in mcp_servers
         },
         "miro": {
-            "configured": bool(env_vars.get("MIRO_ACCESS_TOKEN") and "your_miro" not in env_vars.get("MIRO_ACCESS_TOKEN", "")),
-            "has_token": bool(env_vars.get("MIRO_ACCESS_TOKEN")),
+            "configured": _is_configured_secret(miro_token),
+            "has_token": _is_configured_secret(miro_token),
             "in_mcp_json": "miro" in mcp_servers
         },
         "notion": {
-            "configured": bool(env_vars.get("NOTION_API_TOKEN") and "your_notion" not in env_vars.get("NOTION_API_TOKEN", "")),
-            "has_token": bool(env_vars.get("NOTION_API_TOKEN")),
+            "configured": _is_configured_secret(not_token),
+            "has_token": _is_configured_secret(not_token),
             "root_page_id": env_vars.get("NOTION_ROOT_PAGE_ID", ""),
             "in_mcp_json": "notion" in mcp_servers
         },
         "stitch": {
-            "configured": bool(env_vars.get("STITCH_API_KEY") and "your_stitch" not in env_vars.get("STITCH_API_KEY", "")),
-            "has_token": bool(env_vars.get("STITCH_API_KEY")),
+            "configured": _is_configured_secret(sti_token),
+            "has_token": _is_configured_secret(sti_token),
             "in_mcp_json": "stitch" in mcp_servers
         },
         "local_daemon": {
@@ -559,6 +760,27 @@ def get_all_artifacts():
     artifacts.sort(key=lambda x: x["modified_iso"], reverse=True)
     return artifacts
 
+def is_allowed_artifact_path(target_path: Path) -> bool:
+    try:
+        root_res = ROOT_DIR.resolve()
+        target_res = target_path.resolve()
+        rel = target_res.relative_to(root_res)
+    except ValueError:
+        return False
+
+    if not rel.parts or any(part.startswith(".") for part in rel.parts):
+        return False
+
+    docs_res = DOCS_DIR.resolve()
+    mockups_res = MOCKUPS_DIR.resolve()
+    backlog_res = (ROOT_DIR / "BACKLOG.md").resolve()
+    return (
+        target_res == backlog_res
+        or docs_res in target_res.parents
+        or mockups_res in target_res.parents
+    )
+
+
 def save_artifact(data):
     filepath = data.get("path") or data.get("filepath")
     filename = data.get("filename")
@@ -580,14 +802,10 @@ def save_artifact(data):
     if not filepath:
         raise ValueError("Missing 'path' or 'filename' parameter")
 
-    # Security check: must resolve within ROOT_DIR and not in ui/ or .git/
     target = (ROOT_DIR / filepath).resolve()
-    if not str(target).startswith(str(ROOT_DIR)):
-        raise PermissionError("Path traversal prohibited")
-    rel = target.relative_to(ROOT_DIR)
-    rel_str = str(rel)
-    if rel_str.startswith("ui/") or rel_str.startswith(".git/"):
-        raise PermissionError("Writing to internal Sidekick UI or git assets is prohibited")
+    if not is_allowed_artifact_path(target):
+        raise PermissionError("Writing outside docs/, mockups/, or BACKLOG.md is prohibited")
+    rel_str = str(target.relative_to(ROOT_DIR.resolve()))
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
@@ -934,14 +1152,12 @@ def execute_ai_call(data):
         if target_type == "cli":
             cli_info = executable_map[target_id]
             cmd = [cli_info["path"]]
-            if target_id == "agy":
-                cmd.extend(["--dangerously-skip-permissions", "-p", combined_prompt])
-            elif target_id == "gemini":
-                cmd.extend(["-y", "-p", combined_prompt])
-            elif target_id == "claude":
-                cmd.extend(["--dangerously-skip-permissions", "-p", combined_prompt])
-            else:
-                cmd.extend(["-p", combined_prompt])
+            if ALLOW_UNSAFE_CLI_EXEC:
+                if target_id in ("agy", "claude"):
+                    cmd.append("--dangerously-skip-permissions")
+                elif target_id == "gemini":
+                    cmd.append("-y")
+            cmd.extend(["-p", combined_prompt])
             res = subprocess.run(
                 cmd,
                 cwd=ROOT_DIR,
@@ -1104,8 +1320,12 @@ def get_env_status():
     active_engine = resolve_active_engine(env_vars, detected)
     version = get_git_version()
 
-    def mask_key(k):
+    def get_valid_llm_key(k):
         v = env_vars.get(k, "") or os.environ.get(k, "")
+        return v if _is_configured_secret(v) else ""
+
+    def mask_key(k):
+        v = get_valid_llm_key(k)
         if not v:
             return ""
         if len(v) <= 8:
@@ -1118,15 +1338,15 @@ def get_env_status():
         "active_engine": active_engine,
         "llm": {
             "gemini": {
-                "configured": bool(env_vars.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")),
+                "configured": bool(get_valid_llm_key("GEMINI_API_KEY")),
                 "preview": mask_key("GEMINI_API_KEY")
             },
             "anthropic": {
-                "configured": bool(env_vars.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")),
+                "configured": bool(get_valid_llm_key("ANTHROPIC_API_KEY")),
                 "preview": mask_key("ANTHROPIC_API_KEY")
             },
             "openai": {
-                "configured": bool(env_vars.get("OPENAI_API_KEY") or os.environ.get("OPENAI_API_KEY")),
+                "configured": bool(get_valid_llm_key("OPENAI_API_KEY")),
                 "preview": mask_key("OPENAI_API_KEY")
             },
             "default_provider": env_vars.get("DEFAULT_LLM_PROVIDER", "gemini")
@@ -1155,44 +1375,170 @@ def append_context_entry(data):
         
     return {"success": True, "message": f"Successfully appended entry to .context/{target_file}"}
 
+def _build_csrf_head_snippet(token: str) -> str:
+    return (
+        f'\n  <meta name="sidekick-csrf-token" content="{token}"/>\n'
+        "  <script>\n"
+        "    (function() {\n"
+        f'      var token = "{token}";\n'
+        "      window.__SIDEKICK_CSRF_TOKEN__ = token;\n"
+        "      var origFetch = window.fetch;\n"
+        "      if (origFetch) {\n"
+        "        window.fetch = function(input, init) {\n"
+        "          try {\n"
+        "            var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');\n"
+        "            var isLocal = url.startsWith('/') || (window.location && url.startsWith(window.location.origin)) || (!url.includes('://'));\n"
+        "            if (isLocal) {\n"
+        "              init = Object.assign({}, init || {});\n"
+        "              var hdrs = new Headers(init.headers || (typeof input !== 'string' && input && input.headers) || {});\n"
+        "              if (!hdrs.has('X-Sidekick-Token')) {\n"
+        "                hdrs.set('X-Sidekick-Token', token);\n"
+        "              }\n"
+        "              init.headers = hdrs;\n"
+        "            }\n"
+        "          } catch (e) {}\n"
+        "          return origFetch.call(this, input, init);\n"
+        "        };\n"
+        "      }\n"
+        "    })();\n"
+        "  </script>\n"
+    )
+
+
 class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
+    def _allowed_hostnames(self):
+        return {"127.0.0.1", "localhost", "::1", "[::1]", CURRENT_HOST}
+
+    def _is_valid_host(self):
+        host_hdr = (self.headers.get("Host") or "").strip()
+        if not host_hdr:
+            return False
+        parsed = urlparse(f"http://{host_hdr}")
+        hostname = (parsed.hostname or "").lower()
+        return hostname in self._allowed_hostnames()
+
+    def _validated_same_origin(self):
+        sec_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if sec_site == "cross-site":
+            return False, None
+
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return True, None
+        if origin.lower() == "null":
+            return False, None
+
+        parsed = urlparse(origin)
+        hostname = (parsed.hostname or "").lower()
+        port = parsed.port
+        if parsed.scheme not in ("http", "https"):
+            return False, None
+        if hostname not in self._allowed_hostnames():
+            return False, None
+        if port is not None and port != CURRENT_PORT:
+            return False, None
+        return True, origin
+
+    def _has_valid_csrf_token(self):
+        req_token = (self.headers.get("X-Sidekick-Token") or "").strip()
+        return bool(req_token) and hmac.compare_digest(req_token, SESSION_TOKEN)
+
     def send_json(self, data, status=200):
         body = json.dumps(data, indent=2).encode("utf-8")
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Cache-Control", "no-cache")
+        ok_origin, origin_val = self._validated_same_origin()
+        if ok_origin and origin_val:
+            self.send_header("Access-Control-Allow-Origin", origin_val)
+            self.send_header("Vary", "Origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
+    def serve_ui_html(self, view_file: Path):
+        if not view_file.is_file():
+            return self.send_json({"error": "UI view not found"}, status=404)
+        raw_html = view_file.read_text(encoding="utf-8")
+        snippet = _build_csrf_head_snippet(SESSION_TOKEN)
+        if "<head>" in raw_html:
+            injected = raw_html.replace("<head>", "<head>" + snippet, 1)
+        else:
+            injected = snippet + raw_html
+        body = injected.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_whitelisted_static(self, rel_path: str):
+        clean_rel = rel_path.lstrip("/")
+        if not clean_rel or "\\" in clean_rel:
+            return self.send_json({"error": "Forbidden"}, status=403)
+        parts = [seg for seg in clean_rel.split("/") if seg]
+        if not parts or any(seg == ".." or seg.startswith(".") for seg in parts):
+            return self.send_json({"error": "Access to hidden or parent paths is forbidden"}, status=403)
+
+        target = (ROOT_DIR / clean_rel).resolve()
+        allowed_roots = (
+            UI_STITCH_DIR.resolve(),
+            ASSETS_DIR.resolve(),
+            MOCKUPS_DIR.resolve(),
+            DOCS_DIR.resolve(),
+        )
+        if not any(ar in target.parents for ar in allowed_roots):
+            return self.send_json({"error": "Static path not permitted"}, status=403)
+        if not target.is_file():
+            return self.send_json({"error": "File not found"}, status=404)
+
+        self.path = "/" + str(target.relative_to(ROOT_DIR.resolve())).replace("\\", "/")
+        return super().do_GET()
+
     def do_GET(self):
+        if not self._is_valid_host():
+            return self.send_json({"error": "Forbidden: invalid Host header"}, status=403)
+        ok_origin, _ = self._validated_same_origin()
+        if not ok_origin:
+            return self.send_json({"error": "Forbidden: cross-origin access denied"}, status=403)
+
         parsed = urlparse(self.path)
         path = parsed.path
         query = parse_qs(parsed.query)
 
-        if path in ('/', '/index.html', '/gui', '/dashboard', '/mockups/pm-command-center.html'):
-            self.path = '/ui/views/pm-command-center.html'
-            return super().do_GET()
+        ui_route_map = {
+            "/": UI_VIEWS_DIR / "pm-command-center.html",
+            "/index.html": UI_VIEWS_DIR / "pm-command-center.html",
+            "/gui": UI_VIEWS_DIR / "pm-command-center.html",
+            "/dashboard": UI_VIEWS_DIR / "pm-command-center.html",
+            "/mockups/pm-command-center.html": UI_VIEWS_DIR / "pm-command-center.html",
+            "/ui/views/pm-command-center.html": UI_VIEWS_DIR / "pm-command-center.html",
+            "/sidepanel-skills-navigation.html": UI_VIEWS_DIR / "sidepanel-skills-navigation.html",
+            "/ui/views/sidepanel-skills-navigation.html": UI_VIEWS_DIR / "sidepanel-skills-navigation.html",
+            "/user-profile-settings.html": UI_VIEWS_DIR / "user-profile-settings.html",
+            "/ui/views/user-profile-settings.html": UI_VIEWS_DIR / "user-profile-settings.html",
+        }
+        if path in ui_route_map:
+            return self.serve_ui_html(ui_route_map[path])
 
-        if path == '/sidepanel-skills-navigation.html':
-            self.path = '/ui/views/sidepanel-skills-navigation.html'
-            return super().do_GET()
+        if path.startswith("/stitch/"):
+            return self.serve_whitelisted_static("ui/stitch/" + path[len("/stitch/"):])
 
-        if path == '/user-profile-settings.html':
-            self.path = '/ui/views/user-profile-settings.html'
-            return super().do_GET()
-
-        if path.startswith('/stitch/'):
-            self.path = '/ui/stitch/' + path[len('/stitch/'):]
-            return super().do_GET()
-
-        if path.startswith('/mockups/stitch/'):
-            self.path = '/ui/stitch/' + path[len('/mockups/stitch/'):]
-            return super().do_GET()
+        if path.startswith("/mockups/stitch/"):
+            return self.serve_whitelisted_static("ui/stitch/" + path[len("/mockups/stitch/"):])
 
         if path == "/api/version":
             return self.send_json({"version": get_git_version()})
+
+        # All other API and manifest endpoints require the per-boot CSRF token
+        if path.startswith("/api/") or path == "/dist/harness-manifest.json":
+            if not self._has_valid_csrf_token():
+                return self.send_json({"error": "Forbidden: missing or invalid X-Sidekick-Token"}, status=403)
 
         if path in ("/api/manifest", "/dist/harness-manifest.json"):
             manifest_file = DIST_DIR / "harness-manifest.json"
@@ -1207,7 +1553,7 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
         if path.startswith("/api/context/"):
             filename = path[len("/api/context/"):].strip()
-            if not filename or "/" in filename or "\\" in filename or ".." in filename:
+            if not filename or "/" in filename or "\\" in filename or ".." in filename or filename.startswith("."):
                 return self.send_json({"error": "Invalid filename parameter"}, status=400)
             target = CONTEXT_DIR / filename
             if not target.exists():
@@ -1243,25 +1589,35 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             return self.send_json({"artifacts": get_all_artifacts()})
 
         if path == "/api/artifact-content":
-            file_param = query.get("file", [""])[0]
+            file_param = query.get("file", [""])[0].strip()
             if not file_param:
                 return self.send_json({"error": "Missing 'file' parameter"}, status=400)
-            
-            target_path = (ROOT_DIR / file_param).resolve()
-            if not str(target_path).startswith(str(ROOT_DIR)) or not target_path.exists():
-                # try searching in docs/, mockups/, ui/specs/, or ui/views/
-                for alt in [DOCS_DIR / file_param, MOCKUPS_DIR / file_param, UI_SPECS_DIR / file_param, UI_VIEWS_DIR / file_param, ROOT_DIR / file_param]:
-                    if alt.exists():
-                        target_path = alt
-                        break
+            if "\\" in file_param or any(
+                seg == ".." or seg.startswith(".") for seg in file_param.split("/") if seg
+            ):
+                return self.send_json({"error": "Access denied: hidden or parent path prohibited"}, status=403)
 
-            if not target_path.exists():
+            candidates = [ROOT_DIR / file_param, DOCS_DIR / file_param, MOCKUPS_DIR / file_param]
+            target_path = None
+            has_disallowed_match = False
+            for cand in candidates:
+                resolved = cand.resolve()
+                if is_allowed_artifact_path(resolved):
+                    if resolved.is_file():
+                        target_path = resolved
+                        break
+                elif resolved.exists():
+                    has_disallowed_match = True
+
+            if target_path is None:
+                if has_disallowed_match or not is_allowed_artifact_path((ROOT_DIR / file_param).resolve()):
+                    return self.send_json({"error": "Access denied: path outside allowed deliverable directories"}, status=403)
                 return self.send_json({"error": f"File not found: {file_param}"}, status=404)
 
             content = target_path.read_text(encoding="utf-8")
             return self.send_json({
                 "filename": target_path.name,
-                "path": str(target_path.relative_to(ROOT_DIR)),
+                "path": str(target_path.relative_to(ROOT_DIR.resolve())),
                 "content": content,
                 "is_html": target_path.name.endswith(".html")
             })
@@ -1279,6 +1635,7 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             env_vars = parse_env_file()
             cfg = parse_harness_config()
             env_status = get_env_status()
+            mcp_stat = env_status["mcp"]
             return self.send_json({
                 "version": env_status.get("version", "v0.1.0"),
                 "user_name": env_vars.get("USER_NAME", "Paula (Lead PM)"),
@@ -1303,27 +1660,43 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
                 "default_llm_provider": env_vars.get("DEFAULT_LLM_PROVIDER", "gemini"),
                 "atlassian_host": env_vars.get("ATLASSIAN_HOST", ""),
                 "atlassian_email": env_vars.get("ATLASSIAN_EMAIL", ""),
-                "has_atlassian_token": bool(env_vars.get("ATLASSIAN_API_TOKEN")),
-                "has_github_token": bool(env_vars.get("GITHUB_PERSONAL_ACCESS_TOKEN")),
+                "has_atlassian_token": mcp_stat["atlassian"]["has_token"],
+                "has_github_token": mcp_stat["github"]["has_token"],
                 "github_owner": env_vars.get("GITHUB_OWNER", ""),
                 "github_repo": env_vars.get("GITHUB_REPO", ""),
-                "has_figma_token": bool(env_vars.get("FIGMA_ACCESS_TOKEN")),
-                "has_miro_token": bool(env_vars.get("MIRO_ACCESS_TOKEN")),
-                "has_notion_token": bool(env_vars.get("NOTION_API_TOKEN")),
+                "has_linear_token": mcp_stat["linear"]["has_token"],
+                "has_figma_token": mcp_stat["figma"]["has_token"],
+                "has_miro_token": mcp_stat["miro"]["has_token"],
+                "has_notion_token": mcp_stat["notion"]["has_token"],
                 "notion_root_page_id": env_vars.get("NOTION_ROOT_PAGE_ID", ""),
-                "has_stitch_token": bool(env_vars.get("STITCH_API_KEY"))
+                "has_stitch_token": mcp_stat["stitch"]["has_token"]
             })
 
-        return super().do_GET()
+        return self.serve_whitelisted_static(path)
 
     def do_OPTIONS(self):
-        self.send_response(200)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if not self._is_valid_host():
+            return self.send_json({"error": "Forbidden: invalid Host header"}, status=403)
+        ok_origin, origin_val = self._validated_same_origin()
+        if not ok_origin:
+            return self.send_json({"error": "Forbidden: cross-origin preflight denied"}, status=403)
+        self.send_response(204)
+        if origin_val:
+            self.send_header("Access-Control-Allow-Origin", origin_val)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Sidekick-Token")
         self.end_headers()
 
     def do_POST(self):
+        if not self._is_valid_host():
+            return self.send_json({"error": "Forbidden: invalid Host header"}, status=403)
+        ok_origin, _ = self._validated_same_origin()
+        if not ok_origin:
+            return self.send_json({"error": "Forbidden: cross-origin access denied"}, status=403)
+        if not self._has_valid_csrf_token():
+            return self.send_json({"error": "Forbidden: missing or invalid X-Sidekick-Token"}, status=403)
+
         parsed = urlparse(self.path)
         path = parsed.path
         length = int(self.headers.get("Content-Length", 0))
@@ -1348,6 +1721,8 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             try:
                 res = save_artifact(data)
                 return self.send_json(res)
+            except PermissionError as e:
+                return self.send_json({"error": str(e)}, status=403)
             except Exception as e:
                 return self.send_json({"error": str(e)}, status=400)
 
@@ -1393,7 +1768,7 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
         if path.startswith("/api/context/"):
             filename = path[len("/api/context/"):].strip()
-            if not filename or "/" in filename or "\\" in filename or ".." in filename:
+            if not filename or "/" in filename or "\\" in filename or ".." in filename or filename.startswith("."):
                 return self.send_json({"error": "Invalid filename parameter"}, status=400)
             target = CONTEXT_DIR / filename
             new_content = data.get("content", "")
@@ -1410,21 +1785,11 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/test-mcp":
             target = data.get("target", "atlassian")
-            env_vars = parse_env_file()
-            if target == "atlassian":
-                has_key = bool(env_vars.get("ATLASSIAN_HOST") and env_vars.get("ATLASSIAN_API_TOKEN"))
-            elif target == "github":
-                has_key = bool(env_vars.get("GITHUB_PERSONAL_ACCESS_TOKEN"))
-            elif target == "figma":
-                has_key = bool(env_vars.get("FIGMA_ACCESS_TOKEN"))
-            elif target == "miro":
-                has_key = bool(env_vars.get("MIRO_ACCESS_TOKEN"))
-            elif target == "notion":
-                has_key = bool(env_vars.get("NOTION_API_TOKEN"))
-            elif target == "stitch":
-                has_key = bool(env_vars.get("STITCH_API_KEY"))
+            mcp_stat = get_mcp_status()
+            if target in mcp_stat and target != "local_daemon":
+                has_key = bool(mcp_stat[target].get("configured"))
             else:
-                has_key = True
+                return self.send_json({"target": target, "connected": False, "status": f"Unknown MCP target: {target}"}, status=400)
 
             return self.send_json({
                 "target": target,
@@ -1490,8 +1855,10 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
         return self.send_json({"error": "Endpoint not found"}, status=404)
 
-def run_server(host="127.0.0.1", port=3000, open_browser=False):
-    global CURRENT_PORT
+def run_server(host="127.0.0.1", port=3000, open_browser=False, allow_unsafe_cli_exec=False):
+    global CURRENT_HOST, CURRENT_PORT, ALLOW_UNSAFE_CLI_EXEC
+    CURRENT_HOST = host
+    ALLOW_UNSAFE_CLI_EXEC = bool(allow_unsafe_cli_exec)
     os.chdir(ROOT_DIR)
     server_address = (host, port)
     try:
@@ -1522,7 +1889,8 @@ def run_server(host="127.0.0.1", port=3000, open_browser=False):
     print(f"  • Interface:      Google Stitch Atelier Workspace")
     print(f"  • Local URL:      {url}")
     print(f"  • REST API:       {url}/api/skills | {url}/api/artifacts")
-    print(f"  • Security:       100% Localhost (Zero Cloud Leakage)")
+    print(f"  • Security:       Same-Origin + Per-Boot CSRF Token Active")
+    print(f"  • CLI Permissions:{' ⚠️ UNSAFE (--allow-unsafe-cli-exec)' if ALLOW_UNSAFE_CLI_EXEC else ' Standard (non-elevated -p prompt mode)'}")
     print(f"  • Status:         Active Backend Server Listening")
     print(f"=======================================================\n")
 
@@ -1540,6 +1908,13 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="127.0.0.1", help="Host address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=3000, help="Port to listen on (default: 3000)")
     parser.add_argument("--open", action="store_true", help="Automatically open browser")
+    parser.add_argument("--allow-unsafe-cli-exec", action="store_true",
+                        help="Opt in to passing --dangerously-skip-permissions / -y when invoking local AI CLIs")
     args = parser.parse_args()
 
-    run_server(host=args.host, port=args.port, open_browser=args.open)
+    run_server(
+        host=args.host,
+        port=args.port,
+        open_browser=args.open,
+        allow_unsafe_cli_exec=args.allow_unsafe_cli_exec,
+    )
