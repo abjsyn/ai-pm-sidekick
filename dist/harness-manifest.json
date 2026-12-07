@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "v0.1.0",
-  "generated_at": "2026-11-17T10:30:49.944692",
+  "generated_at": "2026-12-08T00:21:43.842087",
   "skills": [
     {
       "id": "analyze-competitor",
@@ -37,11 +37,13 @@
       ],
       "requires": {
         "context_files": [
+          ".context/harness-config.yaml",
           ".context/product.md",
           ".context/strategy-and-constraints.md"
         ]
       },
       "required_context_files": [
+        ".context/harness-config.yaml",
         ".context/product.md",
         ".context/strategy-and-constraints.md"
       ],
@@ -64,13 +66,19 @@
         "context_files": [
           ".context/product.md",
           ".context/discovery.md",
-          ".context/strategy-and-constraints.md"
+          ".context/decisions.md",
+          ".context/strategy-and-constraints.md",
+          ".context/architecture.md",
+          ".context/conventions.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
         ".context/discovery.md",
-        ".context/strategy-and-constraints.md"
+        ".context/decisions.md",
+        ".context/strategy-and-constraints.md",
+        ".context/architecture.md",
+        ".context/conventions.md"
       ],
       "command_trigger": "/audit-spec",
       "icon": "fact_check",
@@ -123,7 +131,7 @@
       "id": "connect-mcp",
       "name": "MCP Integration Manager",
       "category": "sync",
-      "description": "Establishes, tests, and manages Model Context Protocol (MCP) integrations for external PM tools: Atlassian (Jira & Confluence), GitHub Issues, Figma, Miro, Notion, and Google Stitch across AGY, Claude Code, and Cursor IDEs.",
+      "description": "Establishes, tests, and manages Model Context Protocol (MCP) integrations for external PM tools: Atlassian (Jira & Confluence), Linear, GitHub Issues, Figma, Miro, Notion, and Google Stitch across AGY, Claude Code, and Cursor IDEs.",
       "paths": [
         ".context/*.md",
         ".context/harness-config.yaml",
@@ -156,13 +164,13 @@
         "context_files": [
           ".context/product.md",
           ".context/discovery.md",
-          ".context/strategy-and-constraints.md"
+          ".context/conventions.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
         ".context/discovery.md",
-        ".context/strategy-and-constraints.md"
+        ".context/conventions.md"
       ],
       "command_trigger": "/create-design-brief",
       "icon": "palette",
@@ -182,14 +190,12 @@
       "requires": {
         "context_files": [
           ".context/product.md",
-          ".context/discovery.md",
-          ".context/strategy-and-constraints.md"
+          ".context/architecture.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
-        ".context/discovery.md",
-        ".context/strategy-and-constraints.md"
+        ".context/architecture.md"
       ],
       "command_trigger": "/create-documentation",
       "icon": "menu_book",
@@ -209,14 +215,12 @@
       "requires": {
         "context_files": [
           ".context/product.md",
-          ".context/discovery.md",
-          ".context/strategy-and-constraints.md"
+          ".context/conventions.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
-        ".context/discovery.md",
-        ".context/strategy-and-constraints.md"
+        ".context/conventions.md"
       ],
       "command_trigger": "/create-mockup",
       "icon": "web",
@@ -237,13 +241,15 @@
         "context_files": [
           ".context/product.md",
           ".context/discovery.md",
-          ".context/strategy-and-constraints.md"
+          ".context/strategy-and-constraints.md",
+          ".context/conventions.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
         ".context/discovery.md",
-        ".context/strategy-and-constraints.md"
+        ".context/strategy-and-constraints.md",
+        ".context/conventions.md"
       ],
       "command_trigger": "/create-prd",
       "icon": "description",
@@ -261,11 +267,13 @@
       "requires": {
         "context_files": [
           ".context/product.md",
+          ".context/discovery.md",
           ".context/strategy-and-constraints.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
+        ".context/discovery.md",
         ".context/strategy-and-constraints.md"
       ],
       "command_trigger": "/create-roadmap",
@@ -310,13 +318,13 @@
         "context_files": [
           ".context/product.md",
           ".context/discovery.md",
-          ".context/strategy-and-constraints.md"
+          ".context/conventions.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
         ".context/discovery.md",
-        ".context/strategy-and-constraints.md"
+        ".context/conventions.md"
       ],
       "command_trigger": "/create-user-stories",
       "icon": "splitscreen",
@@ -336,13 +344,11 @@
       "requires": {
         "context_files": [
           ".context/product.md",
-          ".context/discovery.md",
           ".context/strategy-and-constraints.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
-        ".context/discovery.md",
         ".context/strategy-and-constraints.md"
       ],
       "command_trigger": "/define-metrics-and-experiment",
@@ -493,17 +499,18 @@
       "description": "Diagnoses PM bottlenecks, uncertainty, or prioritization challenges, recommends the optimal framework & skill with a lightweight alternative and anti-pattern warning, and guides execution.",
       "paths": [
         ".context/strategy-and-constraints.md",
-        "frameworks/**/*.md"
+        "frameworks/**/*.md",
+        "dist/harness-manifest.json"
       ],
       "requires": {
         "context_files": [
-          ".context/product.md",
-          ".context/strategy-and-constraints.md"
+          ".context/harness-config.yaml",
+          ".context/product.md"
         ]
       },
       "required_context_files": [
-        ".context/product.md",
-        ".context/strategy-and-constraints.md"
+        ".context/harness-config.yaml",
+        ".context/product.md"
       ],
       "command_trigger": "/recommend-framework",
       "icon": "auto_awesome",
@@ -523,14 +530,12 @@
       "requires": {
         "context_files": [
           ".context/product.md",
-          ".context/discovery.md",
-          ".context/strategy-and-constraints.md"
+          ".context/conventions.md"
         ]
       },
       "required_context_files": [
         ".context/product.md",
-        ".context/discovery.md",
-        ".context/strategy-and-constraints.md"
+        ".context/conventions.md"
       ],
       "command_trigger": "/refine-user-stories",
       "icon": "tune",
@@ -538,19 +543,26 @@
     },
     {
       "id": "sync-backlog",
-      "name": "Sync Delivery Backlog (Jira & GitHub)",
+      "name": "Sync Delivery Backlog (Jira, GitHub & Linear)",
       "category": "sync",
-      "description": "Pushes and pulls epics, user stories, acceptance criteria, and sprint status between local PM artifacts and issue trackers (Jira or GitHub Issues) via MCP.",
+      "description": "Pushes and pulls epics, user stories, cycles, acceptance criteria, and triage queues between local PM artifacts and issue trackers (Jira, GitHub Issues, or Linear) via MCP.",
       "paths": [
         ".context/conventions.md",
+        "BACKLOG.md",
         "templates/user-stories/*.md",
         "templates/mcp/atlassian-config.json",
-        "templates/mcp/github-config.json"
+        "templates/mcp/github-config.json",
+        "templates/mcp/linear-config.json"
       ],
       "requires": {
         "context_files": [
           ".context/product.md",
           ".context/conventions.md"
+        ],
+        "mcp_servers_any_of": [
+          "atlassian",
+          "github",
+          "linear"
         ]
       },
       "required_context_files": [
@@ -576,6 +588,12 @@
       "requires": {
         "context_files": [
           ".context/product.md"
+        ],
+        "mcp_servers_any_of": [
+          "atlassian",
+          "notion",
+          "figma",
+          "miro"
         ]
       },
       "required_context_files": [
@@ -583,28 +601,6 @@
       ],
       "command_trigger": "/sync-docs-design",
       "icon": "library_books",
-      "color": "text-violet-400"
-    },
-    {
-      "id": "sync-linear",
-      "name": "Linear Issues & Cycles Sync",
-      "category": "sync",
-      "description": "Bi-directionally syncs Linear issues, cycles, projects, and triage queues via Model Context Protocol (MCP). Imports Linear issues into BACKLOG.md and .context/discovery.md, or exports INVEST user stories to Linear.",
-      "paths": [],
-      "requires": {
-        "context_files": [
-          ".context/product.md",
-          ".context/conventions.md",
-          ".context/harness-config.yaml"
-        ]
-      },
-      "required_context_files": [
-        ".context/product.md",
-        ".context/conventions.md",
-        ".context/harness-config.yaml"
-      ],
-      "command_trigger": "/sync-linear",
-      "icon": "sync_alt",
       "color": "text-violet-400"
     },
     {
@@ -793,7 +789,7 @@
         "validate-idea",
         "brainstorm",
         "create-prd",
-        "sync-miro"
+        "sync-docs-design"
       ],
       "write_back_target": ".context/discovery.md",
       "path": "frameworks/discovery/opportunity-solution-tree.md"
@@ -908,8 +904,7 @@
       "paired_skills": [
         "create-user-stories",
         "refine-user-stories",
-        "sync-jira",
-        "sync-github-issues"
+        "sync-backlog"
       ],
       "write_back_target": ".context/conventions.md",
       "path": "frameworks/operations/scrum-sprint-delivery.md"
@@ -1108,7 +1103,7 @@
       "paired_skills": [
         "refine-user-stories",
         "create-prd",
-        "sync-jira"
+        "sync-backlog"
       ],
       "write_back_target": ".context/discovery.md",
       "path": "frameworks/prioritization/rice.md"
@@ -1135,7 +1130,7 @@
       "paired_skills": [
         "create-user-stories",
         "refine-user-stories",
-        "sync-jira"
+        "sync-backlog"
       ],
       "write_back_target": ".context/strategy-and-constraints.md",
       "path": "frameworks/prioritization/wsjf-cost-of-delay.md"
@@ -1279,7 +1274,7 @@
       "paired_skills": [
         "refine-user-stories",
         "create-prd",
-        "project-harness"
+        "apply-framework"
       ],
       "write_back_target": ".context/strategy-and-constraints.md",
       "path": "frameworks/strategy/theory-of-constraints.md"
@@ -1383,6 +1378,10 @@
     {
       "name": "discovery-synthesizer",
       "description": "Isolated sub-agent that ingests raw, noisy user interview transcripts, support tickets, or competitor notes and distills structured JTBD/OST insights into .context/.inbox/ without bloating the main conversation window.",
+      "paths": [
+        ".context/discovery.md",
+        ".context/.inbox/*.md"
+      ],
       "tools": [
         "Read",
         "Grep",
@@ -1391,11 +1390,46 @@
       ],
       "disallowedTools": [
         "Bash"
-      ]
+      ],
+      "maxTurns": 15,
+      "runtimes": {
+        "claude": {
+          "path": ".claude/agents/discovery-synthesizer.md",
+          "tools": [
+            "Read",
+            "Grep",
+            "Glob",
+            "Write"
+          ]
+        },
+        "agy": {
+          "path": ".agents/agents/discovery-synthesizer.md",
+          "tools": [
+            "read_file",
+            "write_file"
+          ]
+        },
+        "gemini": {
+          "path": ".gemini/agents/discovery-synthesizer.md",
+          "tools": [
+            "read_file",
+            "grep_search",
+            "glob",
+            "write_file"
+          ]
+        },
+        "cursor": {
+          "path": ".cursor/rules/agent-discovery-synthesizer.mdc"
+        }
+      }
     },
     {
       "name": "pm-critic",
       "description": "Isolated, read-only adversarial PM reviewer. Audits PRDs, user stories, and strategy docs against .context/ constraints, hunting for unvalidated assumptions, feature-factory output, and scope creep.",
+      "paths": [
+        ".context/*.md",
+        "docs/**/*.md"
+      ],
       "tools": [
         "Read",
         "Grep",
@@ -1405,7 +1439,35 @@
         "Write",
         "Edit",
         "Bash"
-      ]
+      ],
+      "maxTurns": 10,
+      "runtimes": {
+        "claude": {
+          "path": ".claude/agents/pm-critic.md",
+          "tools": [
+            "Read",
+            "Grep",
+            "Glob"
+          ]
+        },
+        "agy": {
+          "path": ".agents/agents/pm-critic.md",
+          "tools": [
+            "read_file"
+          ]
+        },
+        "gemini": {
+          "path": ".gemini/agents/pm-critic.md",
+          "tools": [
+            "read_file",
+            "grep_search",
+            "glob"
+          ]
+        },
+        "cursor": {
+          "path": ".cursor/rules/agent-pm-critic.mdc"
+        }
+      }
     }
   ]
 }

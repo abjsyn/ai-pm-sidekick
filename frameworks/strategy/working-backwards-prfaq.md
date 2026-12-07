@@ -62,9 +62,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target audience profile, brand voice, North Star metric, and core value loops.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Strategic boundaries, competitive landscape, and regulatory constraints.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Customer verbatims describing the visceral friction of current alternatives.
+- [`.context/product.md`](../../.context/product.md): Target audience profile, brand voice, North Star metric, and core value loops.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Strategic boundaries, competitive landscape, and regulatory constraints.
+- [`.context/discovery.md`](../../.context/discovery.md): Customer verbatims describing the visceral friction of current alternatives.
 
 ### Socratic Inquiry
 1. **The Non-Jargon Test**: *"Can an average non-technical user or executive understand this press release without understanding our database schema or API acronyms?"*
@@ -144,7 +144,7 @@ Starting today, [Product/Feature] is available to all customers at [URL / Comman
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md) (under `## 📰 Working Backwards (PR/FAQ) Strategic Narratives`) or saved to `docs/prds/prfaq_<feature>.md`.
+- **Primary Target File**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md) (under `## 📰 Working Backwards (PR/FAQ) Strategic Narratives`) or saved to `docs/prds/prfaq_<feature>.md`.
 - **Write-Back Content**:
   1. Record the agreed headline, core value narrative, and customer promise.
   2. Embed key trade-offs and non-negotiables discovered during the Internal FAQ into strategy constraints.

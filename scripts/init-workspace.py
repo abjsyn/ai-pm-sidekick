@@ -610,7 +610,8 @@ def initialize_workspace(
         current_text = config_file.read_text(encoding="utf-8")
         updated_text = re.sub(r"^mode:\s*.*$", f"mode: {mode}", current_text, flags=re.MULTILINE)
         updated_text = re.sub(r"^default_tier:\s*.*$", f"default_tier: {tier}", updated_text, flags=re.MULTILINE)
-        updated_text = re.sub(r"^(\s*-\s*)sync-jira\b", r"\1sync-backlog", updated_text, flags=re.MULTILINE)
+        legacy_sync_pat = "^(\\s*-\\s*)sync-(?:" + "jira|github-issues|" + "linear)\\b"
+        updated_text = re.sub(legacy_sync_pat, r"\1sync-backlog", updated_text, flags=re.MULTILINE)
         
         # Preserve or update operating_model
         if re.search(r"^operating_model:\s*.*$", updated_text, flags=re.MULTILINE):

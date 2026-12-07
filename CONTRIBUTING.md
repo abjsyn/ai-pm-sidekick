@@ -14,7 +14,7 @@ We welcome contributions of new **modular frameworks** (`frameworks/`) and **AI 
 2. **Zero External Python Dependencies**:
    - All build and exporter scripts in `scripts/` must run on Python standard library only (`os`, `sys`, `re`, `json`, `pathlib`, `shutil`, `urllib`, `http.server`). Do not introduce `pip` dependencies.
 3. **Multi-Tool Adaptation via Canonical Source**:
-   - Never edit files in `.agents/skills/`, `.cursor/rules/`, or `.claude/commands/` directly. Always edit the canonical files in `skills/` or `frameworks/`, and run `python3 scripts/export-skills.py` to compile adapters.
+   - Never edit compiled adapter outputs (`.agents/`, `.claude/`, `.cursor/rules/`, `.gemini/agents/`, `.vibe/`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `dist/*`) directly. Always edit canonical files in `skills/`, `frameworks/`, or `agents/`, and run `python3 scripts/export-skills.py` to compile adapters.
 
 ---
 
@@ -81,24 +81,39 @@ Each AI skill lives in its own canonical folder: `skills/<name>/SKILL.md`.
 ```yaml
 ---
 name: [kebab-case-name, matching folder name]
+display_name: "[Human-Readable UI Title]"
+category: ideation | specification | knowledge | sync | gui | communication | discovery | operations | strategy
+icon: [Material Symbols icon name]
+color: [Tailwind color class, e.g. text-amber-500]
 description: >-
   [Action-oriented summary explaining what the skill accomplishes, input sources, and output deliverables.]
+paths:
+  - ".context/*.md"
+  - "[relevant-workspace-glob]"
+requires:
+  context_files:
+    - ".context/product.md"
+  mcp_servers_any_of:    # Optional — include only for external MCP sync skills
+    - "atlassian"
 ---
 ```
 
-### The 4-Stage Execution Protocol
-Every skill must implement the standard 4-Stage Protocol:
+### The 4-Stage Execution Protocol & Mechanical Gates
+Every skill must implement the standard 4-Stage Protocol alongside mechanical verification and `.inbox/` governance:
 
-1. **Stage 1: Context Hydration**:
-   - Instruct the agent to read relevant files from `.context/` (`harness-config.yaml`, `product.md`, `conventions.md`, etc.).
-2. **Stage 2: Socratic Clarifying Gate**:
+1. **Mechanical Pre-Flight Gate (`Step 0`)**:
+   - Definition, strategy, and validation skills gate execution with `python3 scripts/verify-context-gate.py --mode pre-skill --skill <name> --context-dir .context`.
+2. **Stage 1: Context Hydration**:
+   - Instruct the agent to read relevant files from `.context/` (`harness-config.yaml`, `product.md`, `conventions.md`, etc.) using repo-relative links (`../../.context/...`).
+3. **Stage 2: Socratic Clarifying Gate**:
    - If user requirements lack necessary context for the requested deliverable tier, the agent must pause and ask 2–4 targeted clarifying questions.
-3. **Stage 3: Generation & Formatting**:
+4. **Stage 3: Generation & Formatting**:
    - Save user deliverables to `docs/` (`.md` specs) or `mockups/` (`.html` prototypes).
    - Follow the deliverable tier (`lean`, `standard`, `enterprise`) defined in `.context/harness-config.yaml`.
-4. **Stage 4: Knowledge Compounding Write-Back**:
-   - Propose syncing newly derived decisions or user insights back into `.context/` and `BACKLOG.md`.
-   - Recommend 2–3 logical next skills to continue the product workflow.
+5. **Stage 4: Knowledge Compounding Write-Back & Verify-on-Stop**:
+   - **Protected Files (`product.md`, `strategy-and-constraints.md`, `decisions.md`):** Never overwrite directly; stage proposed updates as timestamped patch files in `.context/.inbox/` for human review via `/compact-context`.
+   - **Additive Discovery Logs (`discovery.md`) & Backlog (`BACKLOG.md`):** Propose explicit user-confirmed additions and recommend 2–3 logical next skills.
+   - Run `python3 scripts/verify-context-gate.py --mode verify-stop --artifact <output.md>` before finalizing authored deliverables.
 
 ---
 
@@ -144,6 +159,9 @@ python3 scripts/export-skills.py --validate
 
 # Compile multi-tool adapters
 python3 scripts/export-skills.py
+
+# Run repository parity, link, and stale-reference checks
+python3 scripts/verify-context-gate.py --mode check-repo
 ```
 
-Check `git status` to verify that `.agents/skills/`, `.cursor/rules/`, `.claude/commands/`, and `dist/` have been cleanly regenerated.
+Check `git status` to verify that `.agents/`, `.cursor/rules/`, `.claude/`, `.gemini/agents/`, `.vibe/`, root router files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`), and `dist/` have been cleanly regenerated.

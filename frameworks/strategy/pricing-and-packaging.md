@@ -68,8 +68,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target customer profiles, core value propositions, and current tier definitions (`lean`, `standard`, `enterprise`).
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Unit economics, margin targets, and competitor pricing baselines.
+- [`.context/product.md`](../../.context/product.md): Target customer profiles, core value propositions, and current tier definitions (`lean`, `standard`, `enterprise`).
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Unit economics, margin targets, and competitor pricing baselines.
 
 ### Socratic Inquiry
 1. **The Killer Gating Test**: *"Did we put an Enterprise 'Killer' feature (like SAML SSO or audit logs) into our Free tier, destroying our primary reason for enterprise deals to upgrade?"*
@@ -118,7 +118,7 @@ Audit every feature against the 3 packaging categories:
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md) (under `## 💰 Pricing, Packaging & Tiering Rules`) and [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md).
+- **Primary Target File**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md) (under `## 💰 Pricing, Packaging & Tiering Rules`) and [`.context/product.md`](../../.context/product.md).
 - **Write-Back Content**:
   1. Record the feature gating rules across Free, Pro, and Enterprise tiers.
   2. Document the accepted pricing ranges and upgrade triggers.

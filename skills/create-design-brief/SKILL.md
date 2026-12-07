@@ -1,5 +1,9 @@
 ---
 name: create-design-brief
+display_name: "UI/UX Design Brief"
+category: specification
+icon: palette
+color: text-teal-400
 description: >-
   Creates comprehensive UI/UX Design Briefs including design objectives, user context, step-by-step user flows, component specs, WCAG 2.1 AA accessibility guidelines, and Figma handoff criteria.
 paths:
@@ -11,7 +15,7 @@ requires:
   context_files:
     - ".context/product.md"
     - ".context/discovery.md"
-    - ".context/strategy-and-constraints.md"
+    - ".context/conventions.md"
 ---
 
 # 🎨 UI/UX Design Brief Skill
@@ -88,6 +92,6 @@ If `"decision": "block"` is returned, fix all flagged `[TBD]` or `TODO:` placeho
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of generating a design brief, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Sync with Figma via MCP)**: "Would you like to sync or inspect components in Figma using `sync-figma`?"
+- **Next Step 1 (Sync with Figma via MCP)**: "Would you like to sync or inspect components in Figma using `sync-docs-design`?"
 - **Next Step 2 (Interactive Prototype)**: "Would you like to build an interactive HTML wireframe prototype from this brief using `create-mockup`?"
 - **Next Step 3 (Engineering Stories)**: "Would you like to write engineering user stories for these design components using `create-user-stories`?"

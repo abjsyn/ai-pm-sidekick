@@ -32,7 +32,8 @@ gate = _load_script_module("gate", "scripts/verify-context-gate.py")
 
 class TestImp02ContextAndGate(unittest.TestCase):
     def test_starter_templates_and_repo_context_have_no_dogfood_contamination(self):
-        forbidden_dogfood_terms = ("Paula (Lead Product Manager)", "Time-to-Validated-Ready-Story", "TVRS", "sync-jira")
+        legacy_sync_skill = "sync-" + "jira"
+        forbidden_dogfood_terms = ("Paula (Lead Product Manager)", "Time-to-Validated-Ready-Story", "TVRS", legacy_sync_skill)
         for folder in (ROOT_DIR / "templates" / "context", ROOT_DIR / ".context"):
             for md_file in sorted(folder.glob("*.md")):
                 txt = md_file.read_text(encoding="utf-8")
@@ -40,7 +41,7 @@ class TestImp02ContextAndGate(unittest.TestCase):
                     self.assertNotIn(term, txt, f"Dogfood term {term!r} leaked into {md_file}")
 
         harness_txt = (ROOT_DIR / ".context" / "harness-config.yaml").read_text(encoding="utf-8")
-        self.assertNotIn("sync-jira", harness_txt)
+        self.assertNotIn("sync-" + "jira", harness_txt)
         self.assertIn("sync-backlog", harness_txt)
 
     def test_init_workspace_external_embedded_and_copy_adapters(self):

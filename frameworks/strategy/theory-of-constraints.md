@@ -17,7 +17,7 @@ when_not_to_use:
 paired_skills:
   - refine-user-stories
   - create-prd
-  - project-harness
+  - apply-framework
 write_back_target: .context/strategy-and-constraints.md
 ---
 
@@ -45,9 +45,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): North Star metric (*Time-to-Validated-Ready-Story*), supporting throughput metrics, and OKRs.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Current bottleneck state and team capacity limits.
-- [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md): Definition of Ready (DoR) and Definition of Done (DoD) gating criteria.
+- [`.context/product.md`](../../.context/product.md): North Star metric (*Time-to-Validated-Ready-Story*), supporting throughput metrics, and OKRs.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Current bottleneck state and team capacity limits.
+- [`.context/conventions.md`](../../.context/conventions.md): Definition of Ready (DoR) and Definition of Done (DoD) gating criteria.
 
 ### Socratic Inquiry
 The AI agent must interrogate the product delivery workflow using these questions:
@@ -131,7 +131,7 @@ flowchart TD
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md)
+- **Target File**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md)
 - **Target Section**: `## ⚙️ 2. Theory of Constraints (ToC): Bottleneck Analysis`
 - **Update Protocol**:
   1. Record the current system bottleneck and its verified queue metric.

@@ -1,5 +1,9 @@
 ---
 name: compact-context
+display_name: "Compact Context & Memory Inbox"
+category: knowledge
+icon: compress
+color: text-emerald-400
 description: Merges staged .context/.inbox/ patches after human review and compacts bloated .context/*.md files using Anchored Incremental Summarization without losing foundational decisions.
 paths:
   - ".context/*.md"

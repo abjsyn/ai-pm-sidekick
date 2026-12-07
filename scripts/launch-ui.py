@@ -595,61 +595,71 @@ def get_context_overview():
     }
 
 def get_all_skills():
+    manifest_file = DIST_DIR / "harness-manifest.json"
+    if manifest_file.is_file():
+        try:
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+            manifest_skills = manifest.get("skills", [])
+            if manifest_skills:
+                skills = []
+                for entry in manifest_skills:
+                    sid = entry.get("id", "")
+                    if not sid:
+                        continue
+                    skills.append({
+                        "id": sid,
+                        "name": entry.get("name", sid.replace("-", " ").title()),
+                        "description": entry.get("description") or f"Canonical skill {sid}",
+                        "category": entry.get("category", "knowledge"),
+                        "icon": entry.get("icon", "extension"),
+                        "color": entry.get("color", "text-zinc-400"),
+                        "path": f"skills/{sid}/SKILL.md",
+                    })
+                return skills
+        except Exception:
+            pass
+
     skills = []
-    category_map = {
-        "create-prd": "strategy",
-        "create-user-stories": "stories",
-        "refine-user-stories": "stories",
-        "create-mockup": "design",
-        "create-design-brief": "design",
-        "create-documentation": "strategy",
-        "brainstorm": "strategy",
-        "validate-idea": "strategy",
-        "sync-jira": "mcp",
-        "sync-confluence": "mcp",
-        "sync-github-issues": "mcp",
-        "sync-figma": "mcp",
-        "sync-miro": "mcp",
-        "sync-notion": "mcp",
-        "connect-mcp": "mcp",
-        "gui-run": "gui",
-        "ingest-context": "context",
-        "apply-framework": "strategy",
-        "recommend-framework": "strategy",
-        "create-stakeholder-update": "strategy",
-        "prepare-user-interview": "strategy",
-        "define-metrics-and-experiment": "strategy",
-        "audit-spec": "stories",
-        "plan-launch": "strategy",
-        "create-roadmap": "strategy",
-        "prep-meeting": "strategy",
-        "analyze-competitor": "strategy",
-        "sync-linear": "mcp",
-        "triage-feedback": "strategy",
-        "evaluate-launch": "strategy"
-    }
-    
     if SKILLS_DIR.exists():
         for skill_file in sorted(SKILLS_DIR.glob("*/SKILL.md")):
             folder_name = skill_file.parent.name
             content = skill_file.read_text(encoding="utf-8")
             frontmatter_match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", content, re.DOTALL)
-            name = folder_name
+            skill_id = folder_name
+            display_name = ""
+            category = "knowledge"
+            icon = "extension"
+            color = "text-zinc-400"
             desc = ""
             if frontmatter_match:
                 yaml_text = frontmatter_match.group(1)
-                name_match = re.search(r"^name:\s*(.+)$", yaml_text, re.MULTILINE)
-                desc_match = re.search(r"^description:\s*>(.+?)(?=\n[a-z]+:|\Z)", yaml_text, re.DOTALL)
+                for key in ("name", "display_name", "category", "icon", "color"):
+                    m = re.search(rf"^{key}:\s*(.+)$", yaml_text, re.MULTILINE)
+                    if m:
+                        val = m.group(1).strip().strip("'\"")
+                        if key == "name":
+                            skill_id = val
+                        elif key == "display_name":
+                            display_name = val
+                        elif key == "category":
+                            category = val
+                        elif key == "icon":
+                            icon = val
+                        elif key == "color":
+                            color = val
+                desc_match = re.search(r"^description:\s*(?:>[-+]?|\|[-+]?)\s*\n((?:\s+[^\n]*\n?)+)", yaml_text, re.MULTILINE)
                 if not desc_match:
                     desc_match = re.search(r"^description:\s*(.+)$", yaml_text, re.MULTILINE)
-                if name_match: name = name_match.group(1).strip()
-                if desc_match: desc = desc_match.group(1).strip().replace("\n", " ")
-            
+                if desc_match:
+                    desc = re.sub(r"\s+", " ", desc_match.group(1)).strip().strip("'\"")
+
             skills.append({
-                "id": name,
-                "name": name.replace("-", " ").title(),
-                "description": desc or f"Canonical skill {name}",
-                "category": category_map.get(name, "strategy"),
+                "id": skill_id,
+                "name": display_name or skill_id.replace("-", " ").title(),
+                "description": desc or f"Canonical skill {skill_id}",
+                "category": category,
+                "icon": icon,
+                "color": color,
                 "path": str(skill_file.relative_to(ROOT_DIR))
             })
     return skills

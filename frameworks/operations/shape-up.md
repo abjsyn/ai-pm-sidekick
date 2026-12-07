@@ -48,9 +48,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Core problem statement, user personas, and strategic release goals.
-- [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md): UI standards, appetite constraints, and Definition of Done.
-- [`.context/harness-config.yaml`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/harness-config.yaml): Active operating model and deliverable tier.
+- [`.context/product.md`](../../.context/product.md): Core problem statement, user personas, and strategic release goals.
+- [`.context/conventions.md`](../../.context/conventions.md): UI standards, appetite constraints, and Definition of Done.
+- [`.context/harness-config.yaml`](../../.context/harness-config.yaml): Active operating model and deliverable tier.
 
 ### Socratic Inquiry
 The AI agent must interrogate pitch proposals using these diagnostic tests:
@@ -121,6 +121,6 @@ Decompose the pitch into 3–5 cohesive, integrated **Scopes** (vertical slices 
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md)
+- **Target File**: [`.context/conventions.md`](../../.context/conventions.md)
 - **Target Section**: `## 🔄 5. Operating Model Conventions`
 - **Persistence Protocol**: Append shaped pitch conventions, active appetite constraints, and Hill Chart scope definitions to keep autonomous squads aligned.

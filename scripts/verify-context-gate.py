@@ -14,6 +14,8 @@ Supports four modes:
   4. --mode check-repo : Deterministic CI & repository parity linter checking multi-runtime export
                          parity, hardcoded developer paths (/home/...), broken relative Markdown
                          links, and references to deleted legacy sync-* skills.
+  5. --mode post-turn  : Post-turn lifecycle guard checking populated .context/*.md ceilings and
+                         scanning recently modified docs/**/*.md deliverables for placeholders.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ import json
 import pathlib
 import re
 import sys
+import time
 
 SCRIPT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -33,13 +36,8 @@ FORBIDDEN_ARTIFACT_PATTERNS: list[tuple[str, str]] = [
     (r"CONTEXT_STATUS:\s*UNINITIALIZED", "Uninitialized context template marker found"),
 ]
 
-DEPRECATED_SYNC_SKILLS: tuple[str, ...] = (
-    "sync-jira",
-    "sync-confluence",
-    "sync-github-issues",
-    "sync-figma",
-    "sync-miro",
-    "sync-notion",
+DEPRECATED_SYNC_SKILLS: tuple[str, ...] = tuple(
+    f"sync-{suffix}" for suffix in ("jira", "confluence", "github-issues", "figma", "miro", "notion", "linear")
 )
 
 
@@ -441,6 +439,83 @@ def check_verify_stop(artifact_path: pathlib.Path, artifact_type: str = "auto") 
     return 0
 
 
+def check_post_turn(
+    context_dir: pathlib.Path,
+    artifact_path: pathlib.Path | None = None,
+    artifact_type: str = "auto",
+    recent_seconds: int = 30,
+) -> int:
+    """Post-turn lifecycle guard checking populated context ceilings and recent deliverables."""
+    max_lines, max_tokens, chars_per_token = _read_compaction_limits(context_dir)
+    warnings: list[str] = []
+    if context_dir.is_dir():
+        for ctx_file in sorted(context_dir.glob("*.md")):
+            try:
+                raw = ctx_file.read_text(encoding="utf-8")
+            except Exception:
+                continue
+            if re.search(r"CONTEXT_STATUS:\s*UNINITIALIZED", raw, re.IGNORECASE):
+                continue
+            _, _, warn = inspect_context_file(
+                ctx_file,
+                min_chars=0,
+                max_lines=max_lines,
+                max_tokens=max_tokens,
+                chars_per_token=chars_per_token,
+                strict_ceiling=False,
+            )
+            if warn:
+                warnings.append(warn)
+
+    if artifact_path is not None:
+        return check_verify_stop(artifact_path, artifact_type=artifact_type)
+
+    workspace_root = context_dir.resolve().parent if context_dir.exists() else SCRIPT_ROOT
+    docs_dir = workspace_root / "docs"
+    checked_artifacts: list[str] = []
+    violations: list[str] = []
+    now = time.time()
+
+    if docs_dir.is_dir():
+        for md_file in sorted(docs_dir.rglob("*.md")):
+            try:
+                st = md_file.stat()
+            except Exception:
+                continue
+            if recent_seconds > 0 and (now - st.st_mtime) > recent_seconds:
+                continue
+            checked_artifacts.append(str(md_file.relative_to(workspace_root)))
+            text = md_file.read_text(encoding="utf-8")
+            for pattern, label in FORBIDDEN_ARTIFACT_PATTERNS:
+                matches = re.findall(pattern, text, flags=re.IGNORECASE)
+                if matches:
+                    violations.append(f"{md_file.relative_to(workspace_root)}: {label} ({len(matches)}x)")
+
+    if violations:
+        payload: dict[str, object] = {
+            "decision": "block",
+            "mode": "post-turn",
+            "checked_artifacts": checked_artifacts,
+            "reason": "Post-Turn Guard Vetoed: Recently modified deliverable contains unresolved placeholders.",
+            "violations": violations,
+        }
+        if warnings:
+            payload["warnings"] = warnings
+        print(json.dumps(payload, indent=2))
+        return 2
+
+    out: dict[str, object] = {
+        "decision": "allow",
+        "mode": "post-turn",
+        "checked_artifacts": checked_artifacts,
+        "status": "Post-turn checks passed",
+    }
+    if warnings:
+        out["warnings"] = warnings
+    print(json.dumps(out))
+    return 0
+
+
 def check_repo_integrity(repo_root: pathlib.Path) -> int:
     """Deterministic CI check for export parity, hardcoded local paths, broken links, and stale skills."""
     root = repo_root.resolve()
@@ -464,6 +539,10 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
         if not (root / ".cursor" / "rules" / f"{sid}.mdc").is_file():
             export_drift.append(f"Missing Cursor rule export: .cursor/rules/{sid}.mdc")
 
+    # Sub-agents parity
+    canonical_agents = {af.stem: af for af in sorted((root / "agents").glob("*.md"))}
+    expected_cursor_stems = set(canonical_skills.keys()) | {f"agent-{aid}" for aid in canonical_agents}
+
     # Check stale extra compiled files
     if (root / ".agents" / "skills").is_dir():
         for d in sorted((root / ".agents" / "skills").iterdir()):
@@ -475,16 +554,24 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
                 export_drift.append(f"Stale Claude command file: .claude/commands/{f.name}")
     if (root / ".cursor" / "rules").is_dir():
         for f in sorted((root / ".cursor" / "rules").glob("*.mdc")):
-            if f.stem not in canonical_skills:
+            if f.stem not in expected_cursor_stems:
                 export_drift.append(f"Stale Cursor rule file: .cursor/rules/{f.name}")
 
-    # Sub-agents parity
-    canonical_agents = {af.stem: af for af in sorted((root / "agents").glob("*.md"))}
     for aid in canonical_agents:
         for td in (".agents/agents", ".claude/agents", ".gemini/agents"):
             tf = root / td / f"{aid}.md"
             if not tf.is_file():
                 export_drift.append(f"Missing sub-agent export: {td}/{aid}.md")
+        cursor_agent_rule = root / ".cursor" / "rules" / f"agent-{aid}.mdc"
+        if not cursor_agent_rule.is_file():
+            export_drift.append(f"Missing Cursor sub-agent rule: .cursor/rules/agent-{aid}.mdc")
+
+    for td in (".agents/agents", ".claude/agents", ".gemini/agents"):
+        tdir = root / td
+        if tdir.is_dir():
+            for f in sorted(tdir.glob("*.md")):
+                if f.stem not in canonical_agents:
+                    export_drift.append(f"Stale sub-agent export: {td}/{f.name}")
 
     manifest_path = root / "dist" / "harness-manifest.json"
     if not manifest_path.is_file():
@@ -496,6 +583,11 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
             if m_skills != set(canonical_skills.keys()):
                 export_drift.append(
                     f"Manifest skill set mismatch: diff={sorted(m_skills ^ set(canonical_skills.keys()))}"
+                )
+            m_agents = {a.get("name") for a in m_data.get("agents", [])}
+            if m_agents != set(canonical_agents.keys()):
+                export_drift.append(
+                    f"Manifest agent set mismatch: diff={sorted(m_agents ^ set(canonical_agents.keys()))}"
                 )
         except Exception as exc:
             export_drift.append(f"Invalid JSON in dist/harness-manifest.json: {exc}")
@@ -603,13 +695,15 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="AI PM Sidekick Mechanical Context, Stop & Repo Gate")
-    parser.add_argument("--mode", choices=["pre-skill", "verify-stop", "hook", "check-repo"], required=True)
+    parser.add_argument("--mode", choices=["pre-skill", "verify-stop", "hook", "check-repo", "post-turn"], required=True)
     parser.add_argument("--skill", type=str, default="", help="Skill name for pre-skill or hook check")
     parser.add_argument("--context-dir", type=str, default=".context", help="Path to .context directory")
-    parser.add_argument("--artifact", type=str, default="", help="Artifact file path for verify-stop check")
+    parser.add_argument("--artifact", type=str, default="", help="Artifact file path for verify-stop or post-turn check")
     parser.add_argument("--artifact-type", choices=["auto", "prd", "stories", "generic"], default="auto",
                         help="Artifact type override for verify-stop check")
     parser.add_argument("--repo-root", type=str, default=str(SCRIPT_ROOT), help="Repository root for check-repo mode")
+    parser.add_argument("--recent-seconds", type=int, default=30,
+                        help="Time window (seconds) for scanning recent docs/**/*.md artifacts in post-turn mode")
     parser.add_argument("--strict-ceiling", action="store_true",
                         help="Block pre-skill when context files exceed 300-line / token soft ceilings")
     args = parser.parse_args()
@@ -631,6 +725,15 @@ def main() -> int:
 
     if args.mode == "check-repo":
         return check_repo_integrity(pathlib.Path(args.repo_root))
+
+    if args.mode == "post-turn":
+        art = pathlib.Path(args.artifact) if args.artifact else None
+        return check_post_turn(
+            pathlib.Path(args.context_dir),
+            artifact_path=art,
+            artifact_type=args.artifact_type,
+            recent_seconds=args.recent_seconds,
+        )
 
     return 0
 

@@ -1,6 +1,12 @@
 ---
-description: Validates product ideas, feature concepts, and business hypotheses using Strategyzer 4-Risk Analysis, Osterwalder's 44-Experiment Selector, The Mom Test customer interview framework, TAM/SAM/SOM market sizing, and Pre-mortem risk identification.
-globs: "*"
+description: "Validates product ideas, feature concepts, and business hypotheses using Strategyzer 4-Risk Analysis, Osterwalder's 44-Experiment Selector, The Mom Test customer interview framework, TAM/SAM/SOM market sizing, and Pre-mortem risk identification."
+globs:
+  - ".context/product.md"
+  - ".context/discovery.md"
+  - "frameworks/discovery/experiment-selector.md"
+  - "frameworks/discovery/assumption-mapping.md"
+  - "templates/validation/*.md"
+alwaysApply: false
 ---
 # 🧪 Idea & Hypothesis Validation Skill
 

@@ -64,8 +64,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target customer segments, core value propositions, and competitor alternatives.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Customer interview signals, survey feedback, and active customer outcomes.
+- [`.context/product.md`](../../.context/product.md): Target customer segments, core value propositions, and competitor alternatives.
+- [`.context/discovery.md`](../../.context/discovery.md): Customer interview signals, survey feedback, and active customer outcomes.
 
 ### Socratic Inquiry
 1. **The Over-Serving Test**: *"Are we spending another sprint optimizing a feature where customers are already 8/10 satisfied, when our core onboarding is sitting at 3/10?"*
@@ -126,7 +126,7 @@ quadrantChart
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md) (under `## 🎯 Opportunity Scoring & Outcome Prioritization`).
+- **Primary Target File**: [`.context/discovery.md`](../../.context/discovery.md) (under `## 🎯 Opportunity Scoring & Outcome Prioritization`).
 - **Write-Back Content**:
   1. Record the scored list of customer outcomes.
   2. Embed top opportunities ($\text{Score} \ge 12.0$) into active discovery epics.

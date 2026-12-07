@@ -67,5 +67,5 @@ Capture newly documented technical interfaces and system models back into `.cont
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of generating documentation, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Publish to Confluence via MCP)**: "Would you like to publish this documentation directly to a Confluence space using `sync-confluence`?"
+- **Next Step 1 (Publish to Confluence via MCP)**: "Would you like to publish this documentation directly to Confluence or Notion using `sync-docs-design`?"
 - **Next Step 2 (Release Planning)**: "Would you like to draft customer release notes and changelog announcements based on this guide?"

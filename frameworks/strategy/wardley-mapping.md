@@ -49,9 +49,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target personas, core value loops, and North Star metric.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Existing value chain components and business constraints.
-- [`.context/architecture.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/architecture.md): Known tech stack, dependencies, and external integrations.
+- [`.context/product.md`](../../.context/product.md): Target personas, core value loops, and North Star metric.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Existing value chain components and business constraints.
+- [`.context/architecture.md`](../../.context/architecture.md): Known tech stack, dependencies, and external integrations.
 
 ### Socratic Inquiry
 The AI agent must challenge the PM and engineering proposals using these questions:
@@ -133,9 +133,9 @@ flowchart TD
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md)
+- **Target File**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md)
 - **Target Section**: `## 🧭 1. Wardley Map: Value Chain Evolution Table`
 - **Update Protocol**:
   1. Merge newly discovered components into the evolution table.
   2. If a proposed feature is classified as Stage III or IV, log an explicit build-vs-buy recommendation.
-  3. If an architectural decision contradicts doctrine (e.g. custom building a commodity), flag a risk entry in `strategy-and-constraints.md` and log a corresponding record in [`.context/decisions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/decisions.md).
+  3. If an architectural decision contradicts doctrine (e.g. custom building a commodity), flag a risk entry in `strategy-and-constraints.md` and log a corresponding record in [`.context/decisions.md`](../../.context/decisions.md).

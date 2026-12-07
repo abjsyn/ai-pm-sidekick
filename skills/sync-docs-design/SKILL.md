@@ -1,5 +1,9 @@
 ---
 name: sync-docs-design
+display_name: "Sync Docs & Design (Confluence, Notion, Figma, Miro)"
+category: sync
+icon: library_books
+color: text-violet-400
 description: Synchronizes PRDs, documentation, discovery maps, and design briefs with knowledge bases (Confluence, Notion) and visual collaboration tools (Figma, Miro) via MCP.
 paths:
   - ".context/product.md"

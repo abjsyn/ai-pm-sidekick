@@ -1,5 +1,9 @@
 ---
 name: refine-user-stories
+display_name: "Story Refinement & SPIDR"
+category: specification
+icon: tune
+color: text-blue-400
 description: >-
   Grooms and refines existing user stories. Detects ambiguity, splits large stories using the SPIDR framework, adds missing Gherkin edge cases, and calculates a Grooming Readiness Score (0-100%).
 paths:
@@ -10,8 +14,7 @@ paths:
 requires:
   context_files:
     - ".context/product.md"
-    - ".context/discovery.md"
-    - ".context/strategy-and-constraints.md"
+    - ".context/conventions.md"
 ---
 
 # 🔍 User Story Grooming & Refinement Skill
@@ -83,6 +86,6 @@ Capture newly refined acceptance rules and DoR scores back into `.context/`:
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of story grooming, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Sync to Jira Backlog via MCP)**: "Would you like to push these groomed stories directly to Jira Cloud using `sync-jira`?"
+- **Next Step 1 (Sync to Backlog via MCP)**: "Would you like to push these groomed stories directly to Jira Cloud or GitHub Issues using `sync-backlog`?"
 - **Next Step 2 (Technical Documentation)**: "Now that the story is groomed, would you like to generate technical API specs & sequence diagrams using `create-documentation`?"
 - **Next Step 3 (UI Design Handoff)**: "Would you like to generate a UI Design Brief for this story using `create-design-brief`?"

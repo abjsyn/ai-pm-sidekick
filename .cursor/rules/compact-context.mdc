@@ -1,6 +1,9 @@
 ---
-description: Merges staged .context/.inbox/ patches after human review and compacts bloated .context/*.md files using Anchored Incremental Summarization without losing foundational decisions.
-globs: "*"
+description: "Merges staged .context/.inbox/ patches after human review and compacts bloated .context/*.md files using Anchored Incremental Summarization without losing foundational decisions."
+globs:
+  - ".context/*.md"
+  - ".context/.inbox/*.md"
+alwaysApply: false
 ---
 # Compact Context & Memory Inbox Manager
 

@@ -63,9 +63,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Core system constraints, budget, team capacity, and external dependencies.
-- [`.context/architecture.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/architecture.md): Technical architecture, database schemas, and integration boundaries.
-- [`.context/decisions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/decisions.md): Past decisions, trade-offs, and historical pivots.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Core system constraints, budget, team capacity, and external dependencies.
+- [`.context/architecture.md`](../../.context/architecture.md): Technical architecture, database schemas, and integration boundaries.
+- [`.context/decisions.md`](../../.context/decisions.md): Past decisions, trade-offs, and historical pivots.
 
 ### Socratic Inquiry
 1. **The Time-Travel Failure Test**: *"It is 6 months from today, and this feature has been completely decommissioned after being a public embarrassment. What exact technical or customer failure killed it?"*
@@ -108,7 +108,7 @@ Evaluate each stated risk against strict criteria:
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/decisions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/decisions.md) (under `## 🐅 Pre-Mortem Risk Log & Mitigations`) or [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md).
+- **Primary Target File**: [`.context/decisions.md`](../../.context/decisions.md) (under `## 🐅 Pre-Mortem Risk Log & Mitigations`) or [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md).
 - **Write-Back Content**:
   1. Record identified Tigers and their verified mitigations.
   2. Document Elephants raised and leadership escalations.

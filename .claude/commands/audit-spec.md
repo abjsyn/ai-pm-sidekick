@@ -5,103 +5,42 @@ Audits draft PRDs and User Stories against .context/ single source of truth, fla
 # 🧐 Audit Spec & Pre-Mortem Critique Skill
 
 ## Overview
-The `audit-spec` skill acts as an uncompromising VP of Product and Staff Principal Engineer reviewing a draft PRD, technical spec, or user story backlog. It cross-checks the draft against the `.context/` Product Knowledge Core to detect scope creep, unvalidated leaps of faith, ambiguous acceptance criteria, missing edge cases, and architectural friction before engineering grooming begins.
-
----
-
-## ⚙️ Supported Audit Scopes
-1. **📋 PRD Audit (`prd`)**:
-   - Reviews requirements clarity, problem-to-solution alignment, measurable success metrics, and out-of-scope enforcement.
-2. **🧩 Backlog & User Story Grooming Audit (`stories`)**:
-   - Audits INVEST criteria, SPIDR story splitting opportunities, Gherkin syntax precision, and negative testing scenarios.
-3. **⚠️ Pre-Mortem & Risk Critique (`pre-mortem`)**:
-   - Assumes the feature has failed catastrophically 6 months after launch; identifies the root structural causes and unmitigated risks using `frameworks/operations/pre-mortem-tigers.md`.
-
----
-
-## 📋 Best Practices & Standards Enforced
-- **Zero Hallucinated Scope**: Flags any requirement that lacks direct justification in `.context/discovery.md` or `.context/product.md`.
-- **Edge Case Rigor**: Fails any spec that only describes the happy path; demands explicit handling for rate limits, zero-states, network timeouts, auth expiry, and invalid inputs.
-- **Spec Health Score (0–100%)**: Computes a transparent, objective quality rubric across Completeness, Testability, Feasibility, and Strategic Alignment.
-- **Actionable Redlines**: Provides concrete replacement text and Gherkin scenarios for every flagged deficiency.
-
----
+Acts as a VP of Product and Staff Engineer auditing draft PRDs, specs, or user stories against `.context/` to expose scope creep, unvalidated assumptions, architectural conflicts, and missing negative flows before sprint commitment.
 
 ## 🛠️ Standardized 4-Stage Execution Protocol
 
+### Step 0: Mechanical Context Pre-Flight Gate (Mandatory)
+Run: `python3 scripts/verify-context-gate.py --mode pre-skill --skill audit-spec --context-dir .context`
+If `"decision": "block"`, **STOP immediately**, surface `violations`, and offer `/ingest-context` or `/validate-idea`.
+
 ### Stage 1: Context Hydration
-1. Ingest [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md) for target personas, core positioning, and OKRs.
-2. Ingest [`.context/architecture.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/architecture.md) for technical stack boundaries, existing endpoints, schemas, and anti-patterns.
-3. Ingest [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md) for compliance requirements, budget, and bottleneck realities.
-4. Ingest [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md) for the Definition of Ready (DoR) checklist.
-5. Ingest the target PRD or story file from `docs/` or user prompt.
+1. Ingest [`.context/product.md`](../../.context/product.md), [`.context/discovery.md`](../../.context/discovery.md), [`.context/decisions.md`](../../.context/decisions.md), [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md), [`.context/architecture.md`](../../.context/architecture.md), and [`.context/conventions.md`](../../.context/conventions.md).
+2. Ingest the target PRD or User Stories draft from `docs/` or the prompt.
 
-### Stage 2: Socratic Clarifying Gate
-1. Inspect the target document. If it is less than 50 words, request the complete draft or identify the target file path in `docs/`.
-2. Ask the user:
-   - *"Would you like a Standard Spec Review, or a High-Severity Pre-Mortem Stress Test (assuming total failure)?"*
+### Stage 2: Scope & Mode Gate
+1. Confirm target draft is $\ge 50$ words; otherwise request the complete spec or `docs/` path.
+2. Ask the user to choose scope: **Standard Spec Audit** (`prd` or `stories` INVEST/Gherkin DoR check) vs. **Pre-Mortem Stress Test** (assuming launch failure via [`pre-mortem-tigers.md`](../../frameworks/operations/pre-mortem-tigers.md)).
 
-### Stage 3: Grounded Generation
-Generate the comprehensive Audit Report & Health Score:
+### Stage 3: Delegated `pm-critic` Audit & Report Contract
+Delegate the 5-point adversarial rubric to the isolated read-only `pm-critic` sub-agent ([`agents/pm-critic.md`](../../agents/pm-critic.md))—or run its 5 checks inline if sub-agent invocation is unavailable—and synthesize into this output schema:
 
 ```markdown
-# 🧐 Spec Audit & Pre-Mortem Critique: [Document Name]
-
-### 📊 Spec Health Score: [Score] / 100
-- **Completeness & Structure**: [X]/25 (Missing sections, undefined boundaries)
-- **Edge Case & Error Coverage**: [X]/25 (Negative flows, recovery states)
-- **Technical Feasibility & Architecture**: [X]/25 (Schema alignment, scale bottlenecks)
-- **Strategic Grounding & Metrics**: [X]/25 (Traceability to .context/)
-
-**Verdict**: [🟢 Ready for Grooming | 🟡 Needs Minor Revisions | 🔴 Critical Gaps / Blocked]
-
----
-
-## 🚨 Critical Deficiencies & Architectural Conflicts (Redlines)
-
-### 1. Scope Creep & Missing Problem Justification
-- **Flag**: Requirement `FR-04` (*Real-time WebSocket collaboration*) lacks customer evidence in `.context/discovery.md`.
-- **Risk**: Increases engineering appetite from 2 weeks to 6 weeks.
-- **Recommendation**: Move `FR-04` to v2.0 or convert to a 15-minute polling fallback.
-
-### 2. Missing Edge Cases & Negative Flows
-- **Flag**: The spec does not define behavior when the 3rd-party API returns a `429 Rate Limit Exceeded` error.
-- **Concrete Replacement Text**:
-  ```gherkin
-  Scenario: Third-party API rate limit is reached
-    Given the external service returns HTTP 429
-    When the sidekick initiates a sync job
-    Then the system applies exponential backoff (max 3 retries)
-    And alerts the user with "Sync paused: rate limit reached. Resuming in 2 minutes."
-  ```
-
-### 3. Architecture & Data Model Friction
-- **Flag**: Spec references querying tickets by custom field, but `.context/architecture.md` specifies that tickets are stored in unindexed JSON blobs.
-- **Recommendation**: Update schema migration plan or add GIN indexing requirement.
-
----
-
-## 🐅 Pre-Mortem: Tigers, Paper Tigers & Elephants
-- 🐅 **Real Tiger (Existential Risk)**: [High-probability failure mode that could ruin the release].
-- 🐯 **Paper Tiger (Harmless Worry)**: [Overblown stakeholder concern that poses zero actual threat].
-- 🐘 **Elephant in the Room (Unspoken Truth)**: [Hard organizational truth or dependency nobody wants to address].
-
----
-
-## ✅ Action Checklist Before Sprint Commitment
-- [ ] Add explicit rate limit and timeout Gherkin scenarios to FR-02.
-- [ ] Align with Tech Lead on database index requirement in `architecture.md`.
-- [ ] Cut FR-04 to protect 2-week sprint appetite.
+# 🧐 Spec Audit: [Document Name]
+- **PM Critic Verdict:** [PASS | REVISION REQUIRED | BLOCK]
+- **Spec Health Score:** [0–100] (`Completeness /25`, `Edge & Failure States /25`, `Architecture Fit /25`, `Discovery & Strategy Grounding /25`)
+## 🚨 Redlines & Concrete Fixes
+- [Section / FR-XX]: [Flagged unvalidated leak, non-goal conflict, schema mismatch, or missing error state] -> [Replacement spec or Gherkin Given/When/Then scenario]
+## 🐅 Pre-Mortem Matrix (If Selected)
+| Bucket | Risk | Failure Mechanism | Mitigation / Escalation |
+## ✅ Pre-Sprint Action Checklist
+- [ ] [Ordered fixes required before engineering commitment]
 ```
 
-### Stage 4: Knowledge Compounding (Write-Back)
-1. Save the audit report to `docs/reviews/audit_[spec_name].md`.
-2. Offer to automatically rewrite the draft PRD with the accepted redlines applied.
-3. If new architectural constraints or risks emerged, offer to update [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md).
+### Stage 4: Write-Back, `verify-stop` & `.inbox/` Governance
+1. Save report to `docs/reviews/audit_[spec_name].md` and run:
+   `python3 scripts/verify-context-gate.py --mode verify-stop --artifact docs/reviews/audit_[spec_name].md`
+2. Offer to rewrite the draft spec with accepted redlines applied.
+3. **Protected Context Write-Back:** Never overwrite `strategy-and-constraints.md` or `decisions.md` directly; stage newly surfaced constraints or risk decisions as timestamped patches in `.context/.inbox/` for `/compact-context` review.
 
----
-
-## 🔄 Flow Handling & Suggested Next Skills
-- **Refine User Stories**: Send audited requirements into `refine-user-stories` for SPIDR splitting.
-- **Update PRD**: Apply recommended changes using `create-prd`.
-- **Plan Launch**: Once the spec passes the audit ($\text{Score} \ge 85$), proceed to `plan-launch`.
+## 🔄 Suggested Next Skills
+- `refine-user-stories` (SPIDR split) · `create-prd` (apply redlines) · `plan-launch` (when Health Score $\ge 85$)

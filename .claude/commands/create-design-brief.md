@@ -76,6 +76,6 @@ If `"decision": "block"` is returned, fix all flagged `[TBD]` or `TODO:` placeho
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of generating a design brief, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Sync with Figma via MCP)**: "Would you like to sync or inspect components in Figma using `sync-figma`?"
+- **Next Step 1 (Sync with Figma via MCP)**: "Would you like to sync or inspect components in Figma using `sync-docs-design`?"
 - **Next Step 2 (Interactive Prototype)**: "Would you like to build an interactive HTML wireframe prototype from this brief using `create-mockup`?"
 - **Next Step 3 (Engineering Stories)**: "Would you like to write engineering user stories for these design components using `create-user-stories`?"

@@ -46,8 +46,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target personas, core value loops, and strategic mission.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Existing interview evidence log and JTBD canvases.
+- [`.context/product.md`](../../.context/product.md): Target personas, core value loops, and strategic mission.
+- [`.context/discovery.md`](../../.context/discovery.md): Existing interview evidence log and JTBD canvases.
 
 ### Socratic Inquiry
 The AI agent must interrogate raw customer feedback using these diagnostic questions:
@@ -141,7 +141,7 @@ flowchart LR
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md)
+- **Target File**: [`.context/discovery.md`](../../.context/discovery.md)
 - **Target Sections**:
   - `## 🗣️ 3. The Mom Test — Customer Interview Evidence` (Append new Tier 1 behavioral insights).
   - `## 📦 4. Jobs to Be Done (JTBD) Canvas` (Update or refine the primary job canvas).

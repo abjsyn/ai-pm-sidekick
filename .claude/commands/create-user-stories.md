@@ -90,7 +90,7 @@ If `"decision": "block"` is returned, fix all flagged `[TBD]` or `TODO:` placeho
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of generating user stories, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Export to Jira via MCP)**: "Would you like to sync these stories directly to your Jira backlog using `sync-jira`?"
+- **Next Step 1 (Export to Backlog via MCP)**: "Would you like to sync these stories directly to your Jira or GitHub backlog using `sync-backlog`?"
 - **Next Step 2 (Story Grooming & Readiness)**: "Would you like me to audit and groom these stories for sprint readiness using `refine-user-stories`?"
 - **Next Step 3 (Technical Documentation)**: "Would you like to generate technical API schemas and sequence diagrams using `create-documentation`?"
 - **Next Step 4 (UI Mockup)**: "Would you like to build an interactive HTML wireframe for these user stories using `create-mockup`?"

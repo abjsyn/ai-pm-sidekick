@@ -1,5 +1,9 @@
 ---
 name: create-documentation
+display_name: "Technical & User Docs"
+category: specification
+icon: menu_book
+color: text-zinc-400
 description: >-
   Generates dual-purpose technical and end-user documentation. Produces API schemas (OpenAPI format), Mermaid sequence diagrams, architecture specs, and step-by-step end-user manuals.
 paths:
@@ -10,8 +14,7 @@ paths:
 requires:
   context_files:
     - ".context/product.md"
-    - ".context/discovery.md"
-    - ".context/strategy-and-constraints.md"
+    - ".context/architecture.md"
 ---
 
 # 📚 Technical & User Documentation Skill
@@ -79,5 +82,5 @@ Capture newly documented technical interfaces and system models back into `.cont
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of generating documentation, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Publish to Confluence via MCP)**: "Would you like to publish this documentation directly to a Confluence space using `sync-confluence`?"
+- **Next Step 1 (Publish to Confluence via MCP)**: "Would you like to publish this documentation directly to Confluence or Notion using `sync-docs-design`?"
 - **Next Step 2 (Release Planning)**: "Would you like to draft customer release notes and changelog announcements based on this guide?"

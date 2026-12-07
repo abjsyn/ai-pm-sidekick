@@ -67,4 +67,4 @@ Capture newly established UI components and user interaction workflows back into
 At the end of generating a mockup, ALWAYS recommend the logical next steps:
 - **Next Step 1 (Design Handoff)**: "Would you like to draft a formal UI/UX Design Brief based on this mockup using `create-design-brief`?"
 - **Next Step 2 (User Stories)**: "Would you like to generate INVEST engineering user stories for the interactions shown in this mockup using `create-user-stories`?"
-- **Next Step 3 (Figma Inspection via MCP)**: "Would you like to compare this wireframe against live Figma designs using `sync-figma`?"
+- **Next Step 3 (Figma Inspection via MCP)**: "Would you like to compare this wireframe against live Figma designs using `sync-docs-design`?"

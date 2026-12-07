@@ -1,5 +1,9 @@
 ---
 name: validate-idea
+display_name: "Idea & Hypothesis Validator"
+category: ideation
+icon: fact_check
+color: text-red-400
 description: >-
   Validates product ideas, feature concepts, and business hypotheses using
   Strategyzer 4-Risk Analysis, Osterwalder's 44-Experiment Selector, The Mom Test

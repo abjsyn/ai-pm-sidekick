@@ -19,7 +19,7 @@ paired_skills:
   - validate-idea
   - brainstorm
   - create-prd
-  - sync-miro
+  - sync-docs-design
 write_back_target: .context/discovery.md
 ---
 
@@ -54,8 +54,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Vision, target personas, North Star metric, and OKRs.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Active outcomes (`OUT-01` to `OUT-03`) and past customer interview evidence.
+- [`.context/product.md`](../../.context/product.md): Vision, target personas, North Star metric, and OKRs.
+- [`.context/discovery.md`](../../.context/discovery.md): Active outcomes (`OUT-01` to `OUT-03`) and past customer interview evidence.
 
 ### Socratic Inquiry
 The AI agent must rigorously enforce problem/solution separation using these questions:
@@ -133,7 +133,7 @@ flowchart TD
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md)
+- **Target File**: [`.context/discovery.md`](../../.context/discovery.md)
 - **Target Section**: `## 🌳 2. Opportunity Solution Tree (OST)`
 - **Update Protocol**:
   1. Add newly verified customer opportunities under the active outcome.

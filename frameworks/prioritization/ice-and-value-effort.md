@@ -66,9 +66,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Core value proposition, active quarterly goals, and target metric.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Team capacity limits, technology stack boundaries, and constraints.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Customer interview pains and candidate solutions.
+- [`.context/product.md`](../../.context/product.md): Core value proposition, active quarterly goals, and target metric.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Team capacity limits, technology stack boundaries, and constraints.
+- [`.context/discovery.md`](../../.context/discovery.md): Customer interview pains and candidate solutions.
 
 ### Socratic Inquiry
 1. **The Impact Calibration**: *"If this initiative succeeds beyond our wildest dreams, does it move our primary metric by 2% or 50%?"* (Calibrates Impact 1–10).
@@ -134,7 +134,7 @@ quadrantChart
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md) (under `## ⚖️ ICE Prioritized Backlog & Experiments`) or [`BACKLOG.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/BACKLOG.md).
+- **Primary Target File**: [`.context/discovery.md`](../../.context/discovery.md) (under `## ⚖️ ICE Prioritized Backlog & Experiments`) or [`BACKLOG.md`](../../BACKLOG.md).
 - **Write-Back Content**:
   1. Record prioritized rank, ICE scores, and assigned quadrant.
   2. Flag Quick Wins for immediate sprint ingestion in `/create-user-stories`.

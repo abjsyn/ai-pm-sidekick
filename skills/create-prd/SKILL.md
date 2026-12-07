@@ -1,5 +1,9 @@
 ---
 name: create-prd
+display_name: "PRD Generator"
+category: specification
+icon: description
+color: text-amber-500
 description: >-
   Generates comprehensive Product Requirements Documents (PRDs) across 3 modes:
   Lean (Startup/MVP), Standard Agile (Growth/Mid-size), and Enterprise (Compliance/Scale).
@@ -13,6 +17,7 @@ requires:
     - ".context/product.md"
     - ".context/discovery.md"
     - ".context/strategy-and-constraints.md"
+    - ".context/conventions.md"
 ---
 
 # 📝 Product Requirements Document (PRD) Skill

@@ -79,6 +79,6 @@ Capture newly created strategic concepts back into the Product Knowledge Core:
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of generating brainstorming concepts, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Visual Whiteboard via MCP)**: "Would you like to export these sticky notes and matrix to Miro using `sync-miro`?"
+- **Next Step 1 (Visual Whiteboard via MCP)**: "Would you like to export these sticky notes and matrix to Miro using `sync-docs-design`?"
 - **Next Step 2 (Product Requirements)**: "Would you like to capture the winning concept into a structured PRD using `create-prd`?"
 - **Next Step 3 (Interactive Prototype)**: "Would you like to generate a clickable HTML mockup for the top idea using `create-mockup`?"

@@ -16,7 +16,7 @@ when_not_to_use:
 paired_skills:
   - create-user-stories
   - refine-user-stories
-  - sync-jira
+  - sync-backlog
 write_back_target: .context/strategy-and-constraints.md
 ---
 
@@ -44,9 +44,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Business outcomes, North Star metric, and revenue drivers.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): System bottlenecks, team capacity limits, and regulatory constraints.
-- [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md): Definition of Ready (DoR) and story sizing scales.
+- [`.context/product.md`](../../.context/product.md): Business outcomes, North Star metric, and revenue drivers.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): System bottlenecks, team capacity limits, and regulatory constraints.
+- [`.context/conventions.md`](../../.context/conventions.md): Definition of Ready (DoR) and story sizing scales.
 
 ### Socratic Inquiry
 The AI agent must probe economic trade-offs using these questions:
@@ -100,6 +100,6 @@ Relative implementation effort and complexity estimated using the standard Fibon
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/decisions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/decisions.md)
+- **Target File**: [`.context/decisions.md`](../../.context/decisions.md)
 - **Target Section**: Append as a new **Product Decision Record (PDR)** documenting sprint or epic execution sequencing.
-- **Roadmap Artifacts**: Embed the WSJF table directly into roadmap PRDs in [`docs/`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/docs/) under `## 2. Release Sequencing & Economic Prioritization`.
+- **Roadmap Artifacts**: Embed the WSJF table directly into roadmap PRDs in [`docs/`](../../docs/) under `## 2. Release Sequencing & Economic Prioritization`.

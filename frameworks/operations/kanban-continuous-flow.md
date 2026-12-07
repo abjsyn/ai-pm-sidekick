@@ -68,9 +68,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md): Definition of Ready, Definition of Done, and team cadence rules.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Team capacity limits and engineering bottleneck points.
-- [`BACKLOG.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/BACKLOG.md): Current backlog items, column queues, and WIP counts.
+- [`.context/conventions.md`](../../.context/conventions.md): Definition of Ready, Definition of Done, and team cadence rules.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Team capacity limits and engineering bottleneck points.
+- [`BACKLOG.md`](../../BACKLOG.md): Current backlog items, column queues, and WIP counts.
 
 ### Socratic Inquiry
 1. **The Little's Law Test**: *"If we want to cut our cycle time in half, why are we attempting to increase developer speed instead of cutting our active WIP in half?"*
@@ -120,7 +120,7 @@ Using historical percentile analysis:
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md) (under `## 📊 Continuous Kanban Policies & WIP Limits`).
+- **Primary Target File**: [`.context/conventions.md`](../../.context/conventions.md) (under `## 📊 Continuous Kanban Policies & WIP Limits`).
 - **Write-Back Content**:
   1. Record the agreed column WIP limits and policies.
   2. Document the official 85th percentile SLE for stakeholder communication.
