@@ -1,5 +1,9 @@
 ---
 name: create-mockup
+display_name: "HTML Wireframe & Prototype"
+category: specification
+icon: web
+color: text-teal-400
 description: >-
   Generates clickable, interactive UI mockups and prototypes as self-contained HTML files styled with Tailwind CSS, supporting interactive tabs, modals, forms, and responsive device views.
 paths:
@@ -10,8 +14,7 @@ paths:
 requires:
   context_files:
     - ".context/product.md"
-    - ".context/discovery.md"
-    - ".context/strategy-and-constraints.md"
+    - ".context/conventions.md"
 ---
 
 # 🎨 Clickable Wireframe & Mockup Skill
@@ -70,8 +73,8 @@ Capture newly established UI components and user interaction workflows back into
 1. **Propose Write-Back Updates**:
    - Summarize interactive component states, form validation workflows, or modal flows established in the prototype.
 2. **Prompt for Permission**:
-   - *"Would you like me to update `.context/architecture.md` with these newly established UI interaction components and record the mockup in `.context/decisions.md`?"*
-3. **Persist on Approval**: Update the targeted `.context/` files upon user confirmation.
+   - *"Would you like me to update `.context/architecture.md` with these newly established UI interaction components and stage a decision record in `.context/.inbox/` for `.context/decisions.md`?"*
+3. **Persist on Approval**: Update `.context/architecture.md` directly upon confirmation, and NEVER overwrite protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) directly—stage patches via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill create-mockup` for `/compact-context` review.
 
 ---
 
@@ -79,4 +82,4 @@ Capture newly established UI components and user interaction workflows back into
 At the end of generating a mockup, ALWAYS recommend the logical next steps:
 - **Next Step 1 (Design Handoff)**: "Would you like to draft a formal UI/UX Design Brief based on this mockup using `create-design-brief`?"
 - **Next Step 2 (User Stories)**: "Would you like to generate INVEST engineering user stories for the interactions shown in this mockup using `create-user-stories`?"
-- **Next Step 3 (Figma Inspection via MCP)**: "Would you like to compare this wireframe against live Figma designs using `sync-figma`?"
+- **Next Step 3 (Figma Inspection via MCP)**: "Would you like to compare this wireframe against live Figma designs using `sync-docs-design`?"

@@ -71,8 +71,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target personas, core value propositions, and monetization model.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Customer onboarding friction signals and drop-off interview feedback.
+- [`.context/product.md`](../../.context/product.md): Target personas, core value propositions, and monetization model.
+- [`.context/discovery.md`](../../.context/discovery.md): Customer onboarding friction signals and drop-off interview feedback.
 
 ### Socratic Inquiry
 1. **The Leaky Bucket Audit**: *"Are we pouring marketing spend into Acquisition when our Day-7 Activation is less than 15%?"*
@@ -129,7 +129,7 @@ flowchart LR
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md) (under `## 🏴‍☠️ AARRR Funnel Metrics & Growth Loops`).
+- **Primary Target File**: [`.context/product.md`](../../.context/product.md) (under `## 🏴‍☠️ AARRR Funnel Metrics & Growth Loops`).
 - **Write-Back Content**:
   1. Record current conversion baselines across all 5 stages.
   2. Embed agreed Growth Loop mechanisms into product roadmap epics.

@@ -57,9 +57,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target user personas, primary value propositions, and core job journeys.
-- [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md): Definition of Ready (DoR), tier rules (Lean vs Standard Agile), and story sizing guidelines.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Customer interview quotes, known pain points, and user goals.
+- [`.context/product.md`](../../.context/product.md): Target user personas, primary value propositions, and core job journeys.
+- [`.context/conventions.md`](../../.context/conventions.md): Definition of Ready (DoR), tier rules (Lean vs Standard Agile), and story sizing guidelines.
+- [`.context/discovery.md`](../../.context/discovery.md): Customer interview quotes, known pain points, and user goals.
 
 ### Socratic Inquiry
 1. **The End-to-End Test**: *"If the user completes Slice 1, can they experience full closure of their core job, or will they hit a dead end where manual intervention is required?"*
@@ -141,7 +141,7 @@ flowchart TD
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md) (under `## 🗺️ Active User Story Maps & Release Slices`) or [`BACKLOG.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/BACKLOG.md).
+- **Primary Target File**: [`.context/discovery.md`](../../.context/discovery.md) (under `## 🗺️ Active User Story Maps & Release Slices`) or [`BACKLOG.md`](../../BACKLOG.md).
 - **Write-Back Content**:
   1. Record the horizontal narrative activities and steps.
   2. Document the agreed Walking Skeleton boundary and release commitments.

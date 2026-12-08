@@ -190,9 +190,8 @@ Prioritize your candidate backlog using mathematical or qualitative models:
 
 #### 7. Multi-System Production Sync
 Publish with zero manual copy-pasting:
-- `/sync-backlog`: Create Epics and user stories with Gherkin acceptance criteria in **Jira** or **GitHub Issues**.
+- `/sync-backlog`: Create Epics, cycles, and user stories with Gherkin acceptance criteria in **Jira**, **GitHub Issues**, or **Linear**, and pull triage/backlog queues locally.
 - `/sync-docs-design`: Publish PRDs and specs to **Confluence** or **Notion**, push design briefs and WCAG specs to **Figma**, and export brainstorm stickies and OST diagrams to **Miro**.
-- `/sync-linear`: Bi-directionally sync cycles, projects, and issues with **Linear**.
 
 ---
 
@@ -207,7 +206,7 @@ flowchart LR
     ARCH --> PRD["/create-prd<br/>Feasibility Grounded"]
     PRD --> TEST["Edge-Case & DB Feasibility Check"]
     TEST --> STORIES["/create-user-stories<br/>Schema-Aligned BDD"]
-    STORIES --> GH["/sync-backlog<br/>Push Jira / GitHub Issues"]
+    STORIES --> GH["/sync-backlog<br/>Push Jira / GitHub / Linear"]
 ```
 
 ### Step-by-Step Walkthrough
@@ -232,9 +231,9 @@ When breaking down features with `/create-user-stories`:
 - Acceptance criteria cite real database fields and API status codes (`Given authenticated user with org_role: admin... When POST /api/v1/workspaces... Then returns 201 Created`).
 - Definition of Done incorporates real test suites (e.g., `pytest`, `npm test`, `playwright`, database migrations).
 
-#### 4. Native GitHub & Jira Engineering Handoff (`/sync-backlog`)
+#### 4. Native GitHub, Jira & Linear Engineering Handoff (`/sync-backlog`)
 Push sprint deliverables directly to your issue tracker:
-- Run `/sync-backlog` to export refined user stories as GitHub Issues or Jira tickets with milestone/epic assignments, difficulty labels (`tier:lean`, `points:5`), and task checklists.
+- Run `/sync-backlog` to export refined user stories as Jira tickets, GitHub Issues, or Linear issues with milestone/epic/cycle assignments, difficulty labels (`tier:lean`, `points:5`), and task checklists.
 - Bi-directionally pull open issues back into `BACKLOG.md` to run `/apply-framework` prioritization during sprint grooming.
 
 ---
@@ -250,9 +249,28 @@ Create a new Markdown file in the appropriate directory:
 - `frameworks/prioritization/<framework-name>.md`
 - `frameworks/operations/<framework-name>.md`
 
-Every framework file must follow this standardized 5-part structure:
+Every framework file must include the standardized diagnostic YAML frontmatter followed by the 5-part body structure:
 
 ```markdown
+---
+id: <framework-id>
+name: <Framework Display Name>
+category: strategy | discovery | prioritization | operations
+problem_signatures:
+  - "<Real-world PM pain point 1>"
+  - "<Real-world PM pain point 2>"
+best_for_stage:
+  - 0-to-1
+  - growth
+data_maturity_required: low | medium | high
+when_not_to_use:
+  - "<Explicit anti-pattern where this framework fails>"
+paired_skills:
+  - create-prd
+  - validate-idea
+write_back_target: .context/<target-file>.md
+---
+
 # 🏷️ [Category] Framework: [Framework Display Name]
 
 ## 1. 🧠 Mental Model & Trigger Conditions
@@ -269,8 +287,8 @@ Every framework file must follow this standardized 5-part structure:
 
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 ### Mandatory Context Inputs
-- [`.context/product.md`](.context/product.md): [Required fields]
-- [`.context/strategy-and-constraints.md`](.context/strategy-and-constraints.md): [Required fields]
+- [`.context/product.md`](../../.context/product.md): [Required fields]
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): [Required fields]
 
 ### Socratic Inquiry
 [2-4 sharp, probing questions the agent must ask before running the model]
@@ -363,9 +381,8 @@ Large Language Models degrade significantly when bombarded with stale documentat
 | `/create-documentation`| Specification| PRD, tech stack, architecture | OpenAPI & User Manual (`docs/`) | Updates to `.context/architecture.md` |
 | `/connect-mcp` | Sync | API tokens in `.env` | Active MCP Server Connections | `mcp.json`, `.agents/`, `.cursor/`, `.claude/` |
 | `/compact-context` | Knowledge | `.context/.inbox/*.md`, `.context/*.md` | Compacted `.context/` files | `.context/product.md`, `strategy-and-constraints.md`, `decisions.md` |
-| `/sync-backlog` | Sync | Stories in `docs/` or `BACKLOG.md` | Jira Epics/Issues & GitHub Issues/Milestones | Synced Issue Keys / # links in `BACKLOG.md` |
+| `/sync-backlog` | Sync | Stories in `docs/` or `BACKLOG.md` | Jira Epics/Issues, GitHub Issues/Milestones, & Linear Issues/Cycles | Synced Issue Keys / # links in `BACKLOG.md` |
 | `/sync-docs-design` | Sync | PRD, Design Brief, or OST in `docs/` | Confluence, Notion, Figma, & Miro | Page/Board/Node URLs in `docs/` |
-| `/sync-linear` | Sync | Stories, `BACKLOG.md`, Linear triage | Linear Issues, Cycles, & Projects | Linear Issue IDs in `BACKLOG.md` |
 
 ---
 

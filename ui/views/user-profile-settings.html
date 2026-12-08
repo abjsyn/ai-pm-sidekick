@@ -389,14 +389,14 @@
                     <p class="text-[11px] text-zinc-400">UI Design Projects & Code Generation</p>
                   </div>
                 </div>
-                <span id="badge-stitch-status" class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-semibold flex items-center gap-1">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Active Connection (5 Projects)
+                <span id="badge-stitch-status" class="px-2.5 py-0.5 rounded-full bg-zinc-500/10 text-zinc-400 border border-zinc-500/30 text-[10px] font-mono font-semibold">
+                  Checking...
                 </span>
               </div>
               <div class="space-y-1.5">
                 <label class="block text-[11px] font-mono text-zinc-400">STITCH_API_KEY</label>
                 <div class="flex gap-2">
-                  <input type="password" id="input-stitch-token" value="stitch_live_9f81a74e..." class="flex-1 px-3 py-1.5 rounded bg-[#121316] border border-[#2a2b30] text-zinc-200 text-xs font-mono focus:outline-none focus:border-amber-500"/>
+                  <input type="password" id="input-stitch-token" placeholder="your_stitch_api_key_here" class="flex-1 px-3 py-1.5 rounded bg-[#121316] border border-[#2a2b30] text-zinc-200 text-xs font-mono focus:outline-none focus:border-amber-500"/>
                   <button onclick="testMcpConnection('stitch')" class="px-3 py-1.5 rounded bg-[#26272e] hover:bg-[#31323a] text-zinc-300 text-xs font-mono">Test API</button>
                 </div>
               </div>
@@ -469,6 +469,31 @@
                     <input type="password" id="input-github-token" placeholder="ghp_..." class="flex-1 px-3 py-1.5 rounded bg-[#121316] border border-[#2a2b30] text-zinc-200 text-xs font-mono focus:outline-none focus:border-amber-500"/>
                     <button onclick="testMcpConnection('github')" class="px-3 py-1.5 rounded bg-[#26272e] hover:bg-[#31323a] text-zinc-300 text-xs font-mono">Test API</button>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Linear MCP Card -->
+            <div class="p-4 rounded-xl bg-[#1f2025] border border-[#2a2b30] space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-7 h-7 rounded-lg bg-violet-500/10 border border-violet-500/30 flex items-center justify-center text-violet-400">
+                    <span class="material-symbols-outlined text-[18px]">sync_alt</span>
+                  </div>
+                  <div>
+                    <h3 class="font-semibold text-zinc-100 text-xs">Linear (Cycles, Projects & Issues)</h3>
+                    <p class="text-[11px] text-zinc-400">Sync Cycles, INVEST Stories & Triage Queues</p>
+                  </div>
+                </div>
+                <span id="badge-linear-status" class="px-2.5 py-0.5 rounded-full bg-zinc-500/10 text-zinc-400 border border-zinc-500/30 text-[10px] font-mono font-semibold">
+                  Checking...
+                </span>
+              </div>
+              <div class="space-y-1">
+                <label class="block text-[11px] font-mono text-zinc-400">LINEAR_API_KEY</label>
+                <div class="flex gap-2">
+                  <input type="password" id="input-linear-token" placeholder="lin_api_..." class="flex-1 px-3 py-1.5 rounded bg-[#121316] border border-[#2a2b30] text-zinc-200 text-xs font-mono focus:outline-none focus:border-amber-500"/>
+                  <button onclick="testMcpConnection('linear')" class="px-3 py-1.5 rounded bg-[#26272e] hover:bg-[#31323a] text-zinc-300 text-xs font-mono">Test API</button>
                 </div>
               </div>
             </div>
@@ -744,7 +769,7 @@
             <!-- Workspace Path -->
             <div class="space-y-1.5">
               <label class="block text-xs font-medium text-zinc-300">Workspace Root Path</label>
-              <input type="text" id="setting-workspace-path" readonly value="/home/marcin/Documents/Projects/ai-pm-sidekick" class="w-full px-3 py-2 rounded-lg bg-[#121316]/50 border border-[#2a2b30] text-zinc-400 text-xs font-mono cursor-not-allowed"/>
+              <input type="text" id="setting-workspace-path" readonly value="" placeholder="(detected from local server)" class="w-full px-3 py-2 rounded-lg bg-[#121316]/50 border border-[#2a2b30] text-zinc-400 text-xs font-mono cursor-not-allowed"/>
             </div>
 
             <!-- Theme Toggle -->
@@ -855,7 +880,10 @@
         setBadge('badge-stitch-status', data.stitch?.configured, 'Active Connection');
         setBadge('badge-atlassian-status', data.atlassian?.configured, 'Connected');
         setBadge('badge-github-status', data.github?.configured, 'Connected');
+        setBadge('badge-linear-status', data.linear?.configured, 'Connected');
         setBadge('badge-notion-status', data.notion?.configured, 'Connected');
+        setBadge('badge-figma-status', data.figma?.configured, 'Connected');
+        setBadge('badge-miro-status', data.miro?.configured, 'Connected');
       } catch (e) {}
     }
 
@@ -974,21 +1002,32 @@
         ui_theme: document.getElementById('setting-ui-theme').value,
         active_engine: document.getElementById('setting-active-engine')?.value || 'cli:agy',
         default_llm_provider: document.getElementById('setting-default-provider')?.value || 'gemini',
-        gemini_api_key: document.getElementById('input-gemini-key')?.value || '',
-        anthropic_api_key: document.getElementById('input-anthropic-key')?.value || '',
-        openai_api_key: document.getElementById('input-openai-key')?.value || '',
-        stitch_token: document.getElementById('input-stitch-token')?.value || '',
         atlassian_host: document.getElementById('input-atlassian-host')?.value || '',
         atlassian_email: document.getElementById('input-atlassian-email')?.value || '',
-        atlassian_token: document.getElementById('input-atlassian-token')?.value || '',
         github_owner: document.getElementById('input-github-owner')?.value || '',
         github_repo: document.getElementById('input-github-repo')?.value || '',
-        github_token: document.getElementById('input-github-token')?.value || '',
-        figma_token: document.getElementById('input-figma-token')?.value || '',
-        miro_token: document.getElementById('input-miro-token')?.value || '',
-        notion_page: document.getElementById('input-notion-page')?.value || '',
-        notion_token: document.getElementById('input-notion-token')?.value || ''
+        notion_page: document.getElementById('input-notion-page')?.value || ''
       };
+
+      const secretFieldMap = [
+        ['gemini_api_key', 'input-gemini-key'],
+        ['anthropic_api_key', 'input-anthropic-key'],
+        ['openai_api_key', 'input-openai-key'],
+        ['stitch_token', 'input-stitch-token'],
+        ['atlassian_token', 'input-atlassian-token'],
+        ['github_token', 'input-github-token'],
+        ['linear_token', 'input-linear-token'],
+        ['figma_token', 'input-figma-token'],
+        ['miro_token', 'input-miro-token'],
+        ['notion_token', 'input-notion-token']
+      ];
+      for (const [payloadKey, elemId] of secretFieldMap) {
+        const el = document.getElementById(elemId);
+        const val = el ? el.value.trim() : '';
+        if (val) {
+          payload[payloadKey] = val;
+        }
+      }
 
       try {
         await fetch('/api/user-settings', {
@@ -1005,6 +1044,11 @@
             default_tier: prdMode
           })
         });
+
+        for (const [, elemId] of secretFieldMap) {
+          const el = document.getElementById(elemId);
+          if (el) el.value = '';
+        }
 
         await updateMcpBadges();
       } catch (err) {}

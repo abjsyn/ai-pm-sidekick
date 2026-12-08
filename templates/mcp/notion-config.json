@@ -7,8 +7,8 @@
         "@notionhq/notion-mcp-server"
       ],
       "env": {
-        "NOTION_API_TOKEN": "your_notion_api_token_here",
-        "NOTION_ROOT_PAGE_ID": "your_notion_root_page_id_here"
+        "NOTION_API_TOKEN": "${NOTION_API_TOKEN}",
+        "NOTION_ROOT_PAGE_ID": "${NOTION_ROOT_PAGE_ID}"
       }
     }
   }

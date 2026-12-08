@@ -69,8 +69,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target personas, core value loops, and strategic differentiation.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Mom Test customer interview insights and JTBD dimensions.
+- [`.context/product.md`](../../.context/product.md): Target personas, core value loops, and strategic differentiation.
+- [`.context/discovery.md`](../../.context/discovery.md): Mom Test customer interview insights and JTBD dimensions.
 
 ### Socratic Inquiry
 The AI agent must probe feature requirements using these questions:
@@ -158,6 +158,6 @@ flowchart LR
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md)
+- **Target File**: [`.context/conventions.md`](../../.context/conventions.md)
 - **Target Section**: `## 📐 3. Template Tier Selection Guidelines` (Ensure Must-Be vs Delighter requirements map to selected tier).
-- **PRD Embedding**: Embed the Kano classification table directly into feature PRDs in [`docs/`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/docs/) under `## 2. Scope & Requirement Breakdown`.
+- **PRD Embedding**: Embed the Kano classification table directly into feature PRDs in [`docs/`](../../docs/) under `## 2. Scope & Requirement Breakdown`.

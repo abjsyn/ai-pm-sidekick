@@ -57,7 +57,7 @@ To establish a clear causal equation between day-to-day feature development and 
 ### Trigger Conditions
 Apply this framework when:
 - Establishing product goals or quarterly OKRs in `/define-metrics-and-experiment`.
-- Defining company context or updating [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md).
+- Defining company context or updating [`.context/product.md`](../../.context/product.md).
 - Structuring themes for an outcome-based product roadmap in `/create-roadmap`.
 - Evaluating whether a proposed feature in `/create-prd` moves an input lever or is merely cosmetic.
 
@@ -66,8 +66,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Product vision, value loop, target customer segments, and quarterly OKRs.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Strategic constraints and business model fundamentals.
+- [`.context/product.md`](../../.context/product.md): Product vision, value loop, target customer segments, and quarterly OKRs.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Strategic constraints and business model fundamentals.
 
 ### Socratic Inquiry
 1. **The Customer Value Test**: *"If our North Star Metric goes up, does the customer definitively experience more value, or could this be an optical illusion caused by spammy notifications or price cuts?"*
@@ -117,7 +117,7 @@ Define 2 mandatory counter-metrics to prevent gaming or quality degradation:
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md) (under `## 🌟 North Star Metric & Input Metric Tree`).
+- **Primary Target File**: [`.context/product.md`](../../.context/product.md) (under `## 🌟 North Star Metric & Input Metric Tree`).
 - **Write-Back Content**:
   1. Record the formal North Star definition and formula.
   2. Document the 4 input metrics and their target owners.

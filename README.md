@@ -11,7 +11,7 @@
 
 ---
 
-## 🌟 Core Capabilities & 27 Canonical Skills (+ 2 Isolated Sub-Agents)
+## 🌟 Core Capabilities & 26 Canonical Skills (+ 2 Isolated Sub-Agents)
 
 | Skill / Integration | Slash Command | Category | Description | Primary Output Target | Next Skill Suggestion |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -26,7 +26,7 @@
 | **Clickable Mockups** | `/create-mockup` | `specification` | Generates self-contained, interactive Tailwind HTML wireframes | HTML prototype in `mockups/` | `create-design-brief`, `create-user-stories` |
 | **Design Briefs** | `/create-design-brief` | `specification` | Bridges PM and UI/UX design specs with WCAG 2.1 AA accessibility | UI/UX Brief in `docs/` | `sync-docs-design`, `create-mockup` |
 | **User Stories** | `/create-user-stories` | `specification` | Breaks down features into INVEST stories + Gherkin BDD AC | User Stories in `docs/` | `refine-user-stories`, `sync-backlog` |
-| **Story Grooming** | `/refine-user-stories` | `specification` | Refines & splits stories using SPIDR with Readiness Score | Refined Stories in `docs/` | `sync-backlog`, `sync-linear` |
+| **Story Grooming** | `/refine-user-stories` | `specification` | Refines & splits stories using SPIDR with Readiness Score | Refined Stories in `docs/` | `sync-backlog`, `create-documentation` |
 | **Documentation** | `/create-documentation` | `specification` | Dual tech spec & user guide generator (OpenAPI 3.0, Mermaid) | Tech Docs & Manuals in `docs/` | `sync-docs-design` |
 | **Stakeholder Update** | `/create-stakeholder-update` | `communication` | Synthesizes git & backlog into Executive digests, team updates, or release notes | Status update in `docs/updates/` | `sync-docs-design`, `refine-user-stories` |
 | **User Interview Guide**| `/prepare-user-interview` | `discovery` | Non-leading Mom Test guides, screener questions, & assumption probes | Interview guide in `docs/research/` | `ingest-context`, `apply-framework` |
@@ -36,11 +36,10 @@
 | **Outcome Roadmap** | `/create-roadmap` | `strategy` | Transforms backlog into Now/Next/Later or Quarterly OKR outcome horizons | Roadmap doc in `docs/roadmap/` | `prep-meeting`, `create-user-stories` |
 | **Meeting Defense Brief**| `/prep-meeting` | `communication` | 1-page defense brief with decision history, hostile questions, & trade-off boxes | Brief in `docs/meetings/` | `create-stakeholder-update` |
 | **Competitor Battlecard**| `/analyze-competitor` | `strategy` | Feature parity matrix, positioning teardowns, & Sales/PM battlecards | Battlecard in `docs/competitive/` | `plan-launch`, `create-prd` |
-| **Linear Sync** | `/sync-linear` | `sync` | Bi-directional Linear cycles, projects, issues, and triage inbox sync via MCP | Linear Issues & Projects | `refine-user-stories`, `triage-feedback` |
 | **Feedback Triage** | `/triage-feedback` | `discovery` | Clusters raw support/NPS/transcript feedback by frequency & severity | Triage ledger in `docs/discovery/`| `create-prd`, `prepare-user-interview` |
 | **Launch Retrospective**| `/evaluate-launch` | `operations` | Evaluates telemetry against PRD targets and logs lessons to decisions.md | Retro doc in `docs/retrospectives/` | `create-stakeholder-update`, `refine-user-stories` |
 | **MCP Manager** | `/connect-mcp` | `sync` | Connects & verifies external PM tools across IDEs | `mcp.json` & `.env` | `sync-backlog`, `sync-docs-design` |
-| **Delivery Backlog Sync** | `/sync-backlog` | `sync` | Bi-directional Epic & INVEST User Story sync with **Jira** and **GitHub Issues** via MCP | Jira & GitHub Issues | `sync-docs-design`, `refine-user-stories` |
+| **Delivery Backlog Sync** | `/sync-backlog` | `sync` | Bi-directional Epic, Cycle, & INVEST User Story sync with **Jira, GitHub Issues, and Linear** via MCP | Jira, GitHub Issues, & Linear | `sync-docs-design`, `refine-user-stories` |
 | **Docs & Design Sync** | `/sync-docs-design` | `sync` | Synchronizes PRDs, design briefs, & OST maps with **Confluence, Notion, Figma, & Miro** via MCP | Confluence, Notion, Figma, Miro | `sync-backlog`, `create-mockup` |
 
 ### 🤖 Isolated Sub-Agents (`agents/`)
@@ -112,9 +111,9 @@ To eliminate AI hallucinations:
 
 ---
 
-## 🗺️ Modular Framework Engine (23 Frameworks)
+## 🗺️ Modular Framework Engine (24 Frameworks)
 
-AI PM Sidekick includes a decoupled library of 23 industry-standard strategic, discovery, prioritization, and operational frameworks:
+AI PM Sidekick includes a decoupled library of 24 industry-standard strategic, discovery, prioritization, and operational frameworks:
 
 ### 1. Strategic Frameworks ([`frameworks/strategy/`](frameworks/strategy/))
 - **`wardley-mapping`**: Plots value chain components along Visibility vs. Evolution (Genesis ➔ Custom ➔ Product ➔ Commodity) to enforce disciplined Build-vs-Buy decisions.
@@ -129,6 +128,7 @@ AI PM Sidekick includes a decoupled library of 23 industry-standard strategic, d
 - **`opportunity-solution-tree`**: Teresa Torres OST framework connecting Desired Business Outcomes $\rightarrow$ Customer Opportunities (unmet needs) $\rightarrow$ Candidate Solutions $\rightarrow$ Fastest Assumption Tests.
 - **`jtbd-and-mom-test`**: Maps Functional, Emotional, and Social jobs across the Four Forces of Progress ($\text{Push} + \text{Pull} > \text{Anxiety} + \text{Habit}$) and filters customer interviews for behavioral facts over empty compliments.
 - **`assumption-mapping`**: Categorizes assumptions across Desirability, Feasibility, Viability, and Usability; plots on Importance vs Evidence 2x2 to design Riskiest Assumption Tests (RATs).
+- **`experiment-selector`**: Matches Zone 1 risky assumptions against Osterwalder & Bland's 44 experiments by Risk Type (`D/V/F/U`), Market (`B2B`/`B2C`), Cost/Time, and Evidence Strength (`Say` vs `Do/Pay`) to sequence Discovery ➔ Validation tests.
 - **`aarrr-and-growth-loops`**: Diagnoses funnel drop-offs across Acquisition, Activation, Retention, Referral, and Revenue; models self-reinforcing viral, content, and paid growth loops.
 
 ### 3. Prioritization Frameworks ([`frameworks/prioritization/`](frameworks/prioritization/))
@@ -162,13 +162,13 @@ Connect the Sidekick directly to your team's production tool stack using the Mod
 
 | Tool | Supported Workflows | MCP Server Package |
 | :--- | :--- | :--- |
-| **Atlassian (Jira)** | Backlog sync, epic generation, ticket creation, status updates | `npx -y @atlassian/mcp` |
-| **Atlassian (Confluence)**| PRD publishing, engineering spec updates, space page creation | `npx -y @atlassian/mcp` |
+| **Atlassian (Jira & Confluence)** | Backlog sync, epic/story creation, PRD & spec publishing | `npx -y @modelcontextprotocol/server-atlassian` |
 | **Linear** | Cycle tracking, project sync, INVEST story creation, triage queues | `npx -y mcp-server-linear` |
 | **GitHub Issues** | Bi-directional issue sync, milestone mapping, label assignment | `npx -y @modelcontextprotocol/server-github` |
 | **Figma** | Design file inspection, component discovery, canvas comments | `npx -y @figma/mcp` |
-| **Miro** | Sticky note brainstorming, OST visual maps, roadmap exports | `npx -y @miro/mcp` |
+| **Miro** | Sticky note brainstorming, OST visual maps, roadmap exports | `npx -y mcp-server-miro` |
 | **Notion** | Research database syncing, product wiki publishing, PDR logs | `npx -y @notionhq/notion-mcp-server` |
+| **Google Stitch** | Atelier UI workspace generation & design token streaming | `npx -y @_davideast/stitch-mcp proxy` |
 
 ---
 
@@ -202,7 +202,7 @@ This generates native configurations for:
 - **Claude Code**: `.claude/commands/*.md`, `.claude/agents/`, `.claude/settings.json`, and `CLAUDE.md`
 - **Mistral Vibe**: `.vibe/hooks.toml`
 - **ChatGPT / Custom GPTs**: `dist/pm_sidekick_system_prompt.md` (with `<!-- SYSTEM_PROMPT_DYNAMIC_BOUNDARY -->` cache tiering)
-- **Web GUI Sidepanel**: `dist/harness-manifest.json` (27 skills, 23 frameworks, 7 context files, 2 isolated sub-agents)
+- **Web GUI Sidepanel**: `dist/harness-manifest.json` (26 skills, 24 frameworks, 7 context files, 2 isolated sub-agents)
 
 ---
 

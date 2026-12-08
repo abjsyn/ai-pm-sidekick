@@ -17,7 +17,7 @@ when_not_to_use:
 paired_skills:
   - refine-user-stories
   - create-prd
-  - sync-jira
+  - sync-backlog
 write_back_target: .context/discovery.md
 ---
 
@@ -45,9 +45,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): North Star metric, target personas, and active OKRs.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Mom Test customer interview evidence (to validate Confidence).
-- [`.context/architecture.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/architecture.md): Known tech stack and integration boundaries (to ground Effort).
+- [`.context/product.md`](../../.context/product.md): North Star metric, target personas, and active OKRs.
+- [`.context/discovery.md`](../../.context/discovery.md): Mom Test customer interview evidence (to validate Confidence).
+- [`.context/architecture.md`](../../.context/architecture.md): Known tech stack and integration boundaries (to ground Effort).
 
 ### Socratic Inquiry
 The AI agent must challenge PM inputs using these diagnostic checks:
@@ -106,6 +106,6 @@ The total estimated engineering, design, and PM work in person-weeks (minimum $0
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/decisions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/decisions.md)
+- **Target File**: [`.context/decisions.md`](../../.context/decisions.md)
 - **Target Section**: Append as a new **Product Decision Record (PDR)** documenting the quarterly prioritization trade-offs.
-- **Artifact Embedding**: Embed the completed RICE table directly into parent PRDs in [`docs/`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/docs/) under `## 3. Prioritization & Roadmap Alignment`.
+- **Artifact Embedding**: Embed the completed RICE table directly into parent PRDs in [`docs/`](../../docs/) under `## 3. Prioritization & Roadmap Alignment`.

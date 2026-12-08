@@ -14,6 +14,7 @@ import os
 import sys
 import json
 import re
+import shutil
 import argparse
 import subprocess
 from pathlib import Path
@@ -21,6 +22,8 @@ from datetime import datetime
 
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 LAUNCHER_SCRIPT = ROOT_DIR / "scripts" / "launch-ui.py"
+TEMPLATES_CONTEXT_DIR = ROOT_DIR / "templates" / "context"
+DOGFOOD_CONTEXT_DIR = ROOT_DIR / "examples" / "dogfood-context"
 
 # ==============================================================================
 # MANIFEST SCANNERS (Embedded Mode)
@@ -400,7 +403,7 @@ favorite_skills:
   - refine-user-stories
   - create-mockup
   - recommend-framework
-  - sync-jira
+  - sync-backlog
 
 # Active Product Strategy, Discovery, Prioritization, and Operations Frameworks:
 #   Strategy:
@@ -459,11 +462,95 @@ memory_governance:
 # INITIALIZATION RUNNER
 # ==============================================================================
 
-def initialize_workspace(target_dir: Path, mode: str = "standalone", tier: str = "standard", operating_model: str = "scrum", force: bool = False, dry_run: bool = False) -> dict:
+def _copy_tree_safe(src: Path, dst: Path, force: bool = False):
+    if not src.exists():
+        return False
+    if src.is_file():
+        if not dst.exists() or force:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            return True
+        return False
+    copied_any = False
+    for item in sorted(src.rglob("*")):
+        if item.is_dir():
+            continue
+        rel = item.relative_to(src)
+        target_item = dst / rel
+        if not target_item.exists() or force:
+            target_item.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, target_item)
+            copied_any = True
+    return copied_any
+
+
+def copy_runtime_adapters(target_dir: Path, adapter_target: str = "all", force: bool = False, dry_run: bool = False) -> list:
+    actions = []
+    if target_dir.resolve() == ROOT_DIR.resolve():
+        return actions
+
+    base_assets = [
+        ("scripts/verify-context-gate.py", "scripts/verify-context-gate.py"),
+        ("scripts/manage-inbox.py", "scripts/manage-inbox.py"),
+        ("dist/harness-manifest.json", "dist/harness-manifest.json"),
+        ("frameworks", "frameworks"),
+        ("templates", "templates"),
+    ]
+    adapter_map = {
+        "agy": [
+            (".agents/skills", ".agents/skills"),
+            (".agents/agents", ".agents/agents"),
+            (".gemini/agents", ".gemini/agents"),
+            ("AGENTS.md", "AGENTS.md"),
+        ],
+        "claude": [
+            (".claude/commands", ".claude/commands"),
+            (".claude/agents", ".claude/agents"),
+            (".claude/settings.json", ".claude/settings.json"),
+            ("CLAUDE.md", "CLAUDE.md"),
+        ],
+        "cursor": [
+            (".cursor/rules", ".cursor/rules"),
+            (".cursorrules", ".cursorrules"),
+        ],
+    }
+
+    selected_pairs = list(base_assets)
+    if adapter_target == "all":
+        for grp in ("agy", "claude", "cursor"):
+            selected_pairs.extend(adapter_map[grp])
+    elif adapter_target in adapter_map:
+        selected_pairs.extend(adapter_map[adapter_target])
+
+    for src_rel, dst_rel in selected_pairs:
+        src_p = ROOT_DIR / src_rel
+        dst_p = target_dir / dst_rel
+        if not src_p.exists():
+            continue
+        if dry_run:
+            actions.append(f"[dry-run] Would copy {src_rel} -> {dst_rel}")
+        else:
+            if _copy_tree_safe(src_p, dst_p, force=force):
+                actions.append(f"Copied harness adapter asset: {dst_rel}")
+    return actions
+
+
+def initialize_workspace(
+    target_dir: Path,
+    mode: str = "standalone",
+    tier: str = "standard",
+    operating_model: str = "scrum",
+    force: bool = False,
+    dry_run: bool = False,
+    seed_dogfood: bool = False,
+    copy_adapters: str | None = None,
+) -> dict:
     context_dir = target_dir / ".context"
     inbox_dir = context_dir / ".inbox"
     docs_dir = target_dir / "docs"
     mockups_dir = target_dir / "mockups"
+    source_context = DOGFOOD_CONTEXT_DIR if seed_dogfood else TEMPLATES_CONTEXT_DIR
+    source_label = "dogfood example" if seed_dogfood else "clean starter template"
     
     actions_taken = []
     
@@ -474,6 +561,7 @@ def initialize_workspace(target_dir: Path, mode: str = "standalone", tier: str =
     print(f"  • Selected Mode:      {mode.upper()}")
     print(f"  • Artifact Tier:      {tier.upper()}")
     print(f"  • Operating Model:    {operating_model.upper()}")
+    print(f"  • Context Template:   {'Dogfood Example (AI PM Sidekick)' if seed_dogfood else 'Clean Uninitialized Starter'}")
     print(f"  • Overwrite:          {'FORCED' if force else 'Safe (Preserve Existing)'}")
     print(f"=======================================================\n")
 
@@ -492,10 +580,16 @@ def initialize_workspace(target_dir: Path, mode: str = "standalone", tier: str =
     if not inbox_readme.exists() and not dry_run:
         inbox_readme_text = (
             "# Context Memory Inbox (`.context/.inbox/`)\n\n"
-            "Proposed changes to protected context files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) are staged here as Markdown patch files (`YYYYMMDD-HHMMSS-<skill-name>.md`).\n\n"
+            "Proposed changes to protected context files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) are staged here as Markdown patch files (`YYYYMMDD-HHMMSS-<skill>-<shortid>.md`) with frontmatter (`target`, `target_section`, `base_sha256`, `skill`, `created_at`, `status`).\n\n"
+            "## Deterministic CLI (`scripts/manage-inbox.py`)\n\n"
+            "- `python3 scripts/manage-inbox.py list`\n"
+            "- `python3 scripts/manage-inbox.py stage --target .context/<file>.md --skill <skill-id>`\n"
+            "- `python3 scripts/manage-inbox.py apply <patch-id>`\n"
+            "- `python3 scripts/manage-inbox.py discard <patch-id>`\n"
+            "- `python3 scripts/manage-inbox.py status`\n\n"
             "## How to Review\n\n"
             "1. **Via UI:** Open `pm-command-center.html` and click **Approve & Merge** or **Discard** in the Context Inbox panel.\n\n"
-            "2. **Via CLI / Agent:** Run `/compact-context --apply-inbox` or manually move approved sections into the target `.context/*.md` file and delete the staged `.inbox/` file.\n"
+            "2. **Via CLI / Agent:** Run `/compact-context --apply-inbox` or invoke `python3 scripts/manage-inbox.py` directly after PM confirmation.\n"
         )
         inbox_readme.write_text(inbox_readme_text, encoding="utf-8")
         actions_taken.append(f"Created {inbox_readme.relative_to(target_dir)}")
@@ -523,6 +617,8 @@ def initialize_workspace(target_dir: Path, mode: str = "standalone", tier: str =
         current_text = config_file.read_text(encoding="utf-8")
         updated_text = re.sub(r"^mode:\s*.*$", f"mode: {mode}", current_text, flags=re.MULTILINE)
         updated_text = re.sub(r"^default_tier:\s*.*$", f"default_tier: {tier}", updated_text, flags=re.MULTILINE)
+        legacy_sync_pat = "^(\\s*-\\s*)sync-(?:" + "jira|github-issues|" + "linear)\\b"
+        updated_text = re.sub(legacy_sync_pat, r"\1sync-backlog", updated_text, flags=re.MULTILINE)
         
         # Preserve or update operating_model
         if re.search(r"^operating_model:\s*.*$", updated_text, flags=re.MULTILINE):
@@ -545,7 +641,7 @@ def initialize_workspace(target_dir: Path, mode: str = "standalone", tier: str =
 
     # 3. Handle architecture.md
     arch_file = context_dir / "architecture.md"
-    if mode == "embedded":
+    if mode == "embedded" and not seed_dogfood:
         print("🔍 Scanning repository manifests for embedded codebase context...")
         scan_data = scan_workspace(target_dir)
         print(f"   • Runtimes detected:    {', '.join(scan_data['runtimes']) or 'None'}")
@@ -563,23 +659,22 @@ def initialize_workspace(target_dir: Path, mode: str = "standalone", tier: str =
         else:
             actions_taken.append("Preserved existing .context/architecture.md (use --force to overwrite)")
     else:
-        # Standalone mode: check if architecture.md exists, if not copy or generate
-        source_arch = ROOT_DIR / ".context" / "architecture.md"
-        if not arch_file.exists() and source_arch.exists() and target_dir != ROOT_DIR:
+        source_arch = source_context / "architecture.md"
+        if (not arch_file.exists() or force) and source_arch.exists():
             if not dry_run:
                 arch_file.write_text(source_arch.read_text(encoding="utf-8"), encoding="utf-8")
-            actions_taken.append("Copied canonical .context/architecture.md for standalone workspace")
+            actions_taken.append(f"Scaffolded .context/architecture.md ({source_label})")
 
-    # 4. Ensure other 5 core files exist from source if in a different target_dir
-    source_context = ROOT_DIR / ".context"
+    # 4. Scaffold the 5 core context files from clean templates (or dogfood fixture if --seed-dogfood)
     core_files = ["product.md", "discovery.md", "strategy-and-constraints.md", "conventions.md", "decisions.md"]
     for cf in core_files:
         dest_file = context_dir / cf
-        if not dest_file.exists() and source_context.exists():
+        if (not dest_file.exists() or force) and source_context.exists():
             src_file = source_context / cf
-            if src_file.exists() and not dry_run:
-                dest_file.write_text(src_file.read_text(encoding="utf-8"), encoding="utf-8")
-                actions_taken.append(f"Scaffolded .context/{cf}")
+            if src_file.exists():
+                if not dry_run:
+                    dest_file.write_text(src_file.read_text(encoding="utf-8"), encoding="utf-8")
+                actions_taken.append(f"Scaffolded .context/{cf} ({source_label})")
         elif dest_file.exists() and cf == "conventions.md":
             conv_text = dest_file.read_text(encoding="utf-8")
             if "operating_model" not in conv_text:
@@ -594,16 +689,20 @@ AI PM Sidekick supports 4 delivery operating models configured via `operating_mo
 | **`shape-up`** | 6-week cycles + 2-week cooldown | Shaped Pitches & Scopes | Fixed Appetite (Small = 1–2 wks, Big = 6 wks) | Betting Table approval & Circuit Breaker |
 | **`kanban`** | Continuous pull flow | Backlog items with WIP limits | Cycle time & throughput metrics | WIP column limits & SLA throughput |
 | **`gist`** | Iterative experiment loops | Step-projects ($\le 2$ weeks) & Tasks | ICE scoring (Impact, Confidence, Ease) | Metric validation gate to unlock next step |
-
-### Operating Model Selection Heuristics:
-1. **Choose `scrum`** when cross-functional engineering sprints require predictable velocity, sprint commitments, and rigorous DoD sign-off.
-2. **Choose `shape-up`** when teams suffer from backlog bloat and sprint rollover fatigue, and need bounded appetites with high autonomous design/build agency.
-3. **Choose `kanban`** for operational maintenance, ongoing developer platform enhancements, or bug triage queues where work arrives unpredictably.
-4. **Choose `gist`** for high-uncertainty 0-to-1 innovation tracks where committing to a multi-month solution is premature before smoke testing ideas with fast step-projects.
 """
                 if not dry_run:
                     dest_file.write_text(conv_text.rstrip() + "\n" + sec5_text, encoding="utf-8")
                 actions_taken.append("Preserved and synced Section 5 Operating Model in .context/conventions.md")
+
+    # 5. Optionally copy verification gate & runtime adapters into external --target-dir
+    if copy_adapters:
+        adapter_actions = copy_runtime_adapters(
+            target_dir=target_dir,
+            adapter_target=copy_adapters,
+            force=force,
+            dry_run=dry_run,
+        )
+        actions_taken.extend(adapter_actions)
 
     print("\n✅ Initialization Summary:")
     for a in actions_taken:
@@ -679,6 +778,10 @@ Examples:
                         help="Port for the PM Command Center GUI server. Default: 3000")
     parser.add_argument("--force", action="store_true",
                         help="Force overwrite existing .context/ templates")
+    parser.add_argument("--seed-dogfood", action="store_true",
+                        help="Seed AI PM Sidekick's own dogfood example context instead of clean uninitialized templates")
+    parser.add_argument("--copy-adapters", nargs="?", const="all", choices=["all", "agy", "claude", "cursor"], default=None,
+                        help="When initializing an external --target-dir, copy verify-context-gate.py and runtime adapters (all|agy|claude|cursor)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Show initialization actions without writing to disk")
 
@@ -713,7 +816,9 @@ Examples:
         tier=tier,
         operating_model=operating_model,
         force=args.force,
-        dry_run=args.dry_run
+        dry_run=args.dry_run,
+        seed_dogfood=args.seed_dogfood,
+        copy_adapters=args.copy_adapters,
     )
 
     if args.dry_run:

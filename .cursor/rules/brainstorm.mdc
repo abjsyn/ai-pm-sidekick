@@ -1,6 +1,10 @@
 ---
-description: Facilitates structured product & feature brainstorming using SCAMPER, How Might We (HMW), 6 Thinking Hats, and Value vs. Effort matrix.
-globs: "*"
+description: "Facilitates structured product & feature brainstorming using SCAMPER, How Might We (HMW), 6 Thinking Hats, and Value vs. Effort matrix."
+globs:
+  - ".context/product.md"
+  - ".context/discovery.md"
+  - "templates/validation/*.md"
+alwaysApply: false
 ---
 # 💡 Product & Feature Brainstorming Skill
 
@@ -73,12 +77,12 @@ Capture newly created strategic concepts back into the Product Knowledge Core:
    - Formulate candidate solutions to link under the target opportunity in `.context/discovery.md` (OST section).
 2. **Prompt for Permission**:
    - *"Would you like me to update `.context/discovery.md` with these candidate solutions and link them to our active Opportunity Solution Tree?"*
-3. **Persist on Approval**: Append or update the context files upon confirmation.
+3. **Persist on Approval**: Append confirmed OST/candidate entries to `.context/discovery.md`; stage any strategic or decision updates (`product.md`, `strategy-and-constraints.md`, `decisions.md`) via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill brainstorm`.
 
 ---
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of generating brainstorming concepts, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Visual Whiteboard via MCP)**: "Would you like to export these sticky notes and matrix to Miro using `sync-miro`?"
+- **Next Step 1 (Visual Whiteboard via MCP)**: "Would you like to export these sticky notes and matrix to Miro using `sync-docs-design`?"
 - **Next Step 2 (Product Requirements)**: "Would you like to capture the winning concept into a structured PRD using `create-prd`?"
 - **Next Step 3 (Interactive Prototype)**: "Would you like to generate a clickable HTML mockup for the top idea using `create-mockup`?"

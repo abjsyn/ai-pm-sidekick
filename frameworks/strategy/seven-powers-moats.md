@@ -63,8 +63,8 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target market, value propositions, and monetization models.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Strategic pillars, architectural boundaries, and competitive landscape.
+- [`.context/product.md`](../../.context/product.md): Target market, value propositions, and monetization models.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Strategic pillars, architectural boundaries, and competitive landscape.
 
 ### Socratic Inquiry
 1. **The Fast-Follower Test**: *"If Microsoft, Google, or Atlassian puts 15 engineers on copying this feature next month, what structural barrier prevents them from rendering us obsolete?"*
@@ -111,7 +111,7 @@ Score candidate powers on a scale from **0 (None) to 5 (Formidable Fortress)**:
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md) (under `## 🏰 7 Powers Strategic Defensibility Analysis`).
+- **Primary Target File**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md) (under `## 🏰 7 Powers Strategic Defensibility Analysis`).
 - **Write-Back Content**:
   1. Record the scores and barriers across the 7 Powers.
   2. Embed Counter-Positioning talking points into Sales Battlecards (`analyze-competitor`).

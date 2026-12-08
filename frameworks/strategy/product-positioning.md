@@ -59,7 +59,7 @@ To eliminate positioning confusion, elevate differentiation above incumbent comp
 Apply this framework when:
 - Designing a Go-To-Market launch plan in `/plan-launch`.
 - Crafting competitive sales battlecards in `/analyze-competitor`.
-- Defining company positioning or value propositions in [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md).
+- Defining company positioning or value propositions in [`.context/product.md`](../../.context/product.md).
 - Prospects routinely confuse your product with an unrelated SaaS category.
 
 ---
@@ -67,9 +67,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target personas, core product capabilities, and value loops.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Strategic differentiation pillars, competitive landscape, and pricing tier.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Customer interview quotes describing current alternative tools.
+- [`.context/product.md`](../../.context/product.md): Target personas, core product capabilities, and value loops.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Strategic differentiation pillars, competitive landscape, and pricing tier.
+- [`.context/discovery.md`](../../.context/discovery.md): Customer interview quotes describing current alternative tools.
 
 ### Socratic Inquiry
 1. **The True Alternative Test**: *"If our tool vanished tomorrow, what would users ACTUALLY do? Would they buy Competitor X, or would they just use a hacky Python script or Google Docs?"*
@@ -118,7 +118,7 @@ Choose between:
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md) (under `## 🧭 Product Positioning & Differentiation Canvas`) and [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md).
+- **Primary Target File**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md) (under `## 🧭 Product Positioning & Differentiation Canvas`) and [`.context/product.md`](../../.context/product.md).
 - **Write-Back Content**:
   1. Record the 5 positioning components.
   2. Embed differentiated messaging into launch plans and battlecards.

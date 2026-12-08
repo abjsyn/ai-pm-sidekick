@@ -45,16 +45,16 @@ To deterministically match any product idea or Zone 1 risky assumption against O
 ### Trigger Conditions
 - Executing Stage 3 (`Formulate Experiment Blueprints`) of `/validate-idea`.
 - Asking `/recommend-framework` or `/apply-framework` how to test a business idea or hypothesis.
-- Following [`frameworks/discovery/assumption-mapping.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/frameworks/discovery/assumption-mapping.md) to design tests for Zone 1 RATs.
+- Following [`frameworks/discovery/assumption-mapping.md`](assumption-mapping.md) to design tests for Zone 1 RATs.
 
 ---
 
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target personas, B2B/B2C motion, and North Star metrics.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Existing interview evidence and OST opportunities.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Budget, team capacity, and security constraints.
+- [`.context/product.md`](../../.context/product.md): Target personas, B2B/B2C motion, and North Star metrics.
+- [`.context/discovery.md`](../../.context/discovery.md): Existing interview evidence and OST opportunities.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Budget, team capacity, and security constraints.
 
 ### Socratic Inquiry
 1. **Risk-Lens Check**: *"Is the #1 fatal risk Desirability, Viability (pricing), Feasibility (tech/API), or Usability?"*
@@ -165,5 +165,5 @@ flowchart LR
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target**: [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md) (Append selected experiment sequence and kill thresholds under `## 🌳 2. Opportunity Solution Tree (OST)` or `## 🔬 Active Hypotheses & Assumption Mapping (RAT)`).
-- **Secondary Target**: Stage Go/Pivot/No-Go decisions in `.context/.inbox/` for [`.context/decisions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/decisions.md).
+- **Primary Target**: [`.context/discovery.md`](../../.context/discovery.md) (Append selected experiment sequence and kill thresholds under `## 🌳 2. Opportunity Solution Tree (OST)` or `## 🔬 Active Hypotheses & Assumption Mapping (RAT)`).
+- **Secondary Target**: Stage Go/Pivot/No-Go decisions in `.context/.inbox/` for [`.context/decisions.md`](../../.context/decisions.md).

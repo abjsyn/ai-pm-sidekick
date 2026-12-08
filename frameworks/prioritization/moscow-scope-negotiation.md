@@ -63,9 +63,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target audience, primary value proposition, and release goals.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Fixed milestone dates, team capacity, and regulatory constraints.
-- [`BACKLOG.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/BACKLOG.md): Candidate user stories and estimated Fibonacci story points.
+- [`.context/product.md`](../../.context/product.md): Target audience, primary value proposition, and release goals.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Fixed milestone dates, team capacity, and regulatory constraints.
+- [`BACKLOG.md`](../../BACKLOG.md): Candidate user stories and estimated Fibonacci story points.
 
 ### Socratic Inquiry
 1. **The Cancellation Test**: *"If we ship on the promised date without this specific requirement, will we be sued, shut down by regulators, or suffer immediate mass churn?"* (If no, it is a Should Have, not a Must Have).
@@ -114,7 +114,7 @@ When stakeholders dispute classifications, allocate each stakeholder a fixed cur
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md) (under `## 🎯 MoSCoW Release Scope & Boundary Agreements`) and [`BACKLOG.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/BACKLOG.md).
+- **Primary Target File**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md) (under `## 🎯 MoSCoW Release Scope & Boundary Agreements`) and [`BACKLOG.md`](../../BACKLOG.md).
 - **Write-Back Content**:
   1. Record agreed Must/Should/Could/Won't boundaries.
   2. Document the official Won't Have backlog to prevent scope creep.

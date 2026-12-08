@@ -48,9 +48,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Core vision, active quarterly OKRs, and North Star metric.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Customer interview evidence and opportunity solution trees.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Strategic trade-offs and capacity limits.
+- [`.context/product.md`](../../.context/product.md): Core vision, active quarterly OKRs, and North Star metric.
+- [`.context/discovery.md`](../../.context/discovery.md): Customer interview evidence and opportunity solution trees.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Strategic trade-offs and capacity limits.
 
 ### Socratic Inquiry
 The AI agent must interrogate planning proposals using these diagnostic tests:
@@ -119,6 +119,6 @@ flowchart LR
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md)
+- **Target File**: [`.context/product.md`](../../.context/product.md)
 - **Target Section**: `## 5. OKRs & Quarterly Commitments`
 - **Persistence Protocol**: Synchronize the validated Idea states, step-project outcomes, and metric progress back into the active OKR tracking table.

@@ -64,13 +64,13 @@ Capture newly refined acceptance rules and DoR scores back into `.context/`:
 1. **Propose Write-Back Updates**:
    - Summarize recurring edge-case patterns or architectural assumptions that should be permanently codified in `.context/conventions.md`.
 2. **Prompt for Permission**:
-   - *"Would you like me to update `.context/conventions.md` with these newly codified edge-case conventions and log this refinement in `.context/decisions.md`?"*
-3. **Persist on Approval**: Update the targeted `.context/` files upon user confirmation.
+   - *"Would you like me to update `.context/conventions.md` with these newly codified edge-case conventions and stage a decision patch in `.context/.inbox/` for `.context/decisions.md`?"*
+3. **Persist on Approval**: Update `.context/conventions.md` directly upon confirmation, and NEVER overwrite protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) directly—stage patches via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill refine-user-stories` for `/compact-context` review.
 
 ---
 
 ## 🔄 Flow Handling & Suggested Next Skills
 At the end of story grooming, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Sync to Jira Backlog via MCP)**: "Would you like to push these groomed stories directly to Jira Cloud using `sync-jira`?"
+- **Next Step 1 (Sync to Backlog via MCP)**: "Would you like to push these groomed stories directly to Jira Cloud or GitHub Issues using `sync-backlog`?"
 - **Next Step 2 (Technical Documentation)**: "Now that the story is groomed, would you like to generate technical API specs & sequence diagrams using `create-documentation`?"
 - **Next Step 3 (UI Design Handoff)**: "Would you like to generate a UI Design Brief for this story using `create-design-brief`?"

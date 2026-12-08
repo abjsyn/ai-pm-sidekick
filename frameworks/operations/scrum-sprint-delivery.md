@@ -17,8 +17,7 @@ when_not_to_use:
 paired_skills:
   - create-user-stories
   - refine-user-stories
-  - sync-jira
-  - sync-github-issues
+  - sync-backlog
 write_back_target: .context/conventions.md
 ---
 
@@ -39,7 +38,7 @@ To provide predictable, sustainable, cross-functional engineering throughput wit
 ### Trigger Conditions
 Apply this framework when:
 - Operating under `operating_model: scrum` in `.context/harness-config.yaml`.
-- Preparing sprint planning backlogs in `/create-user-stories` or `/sync-jira`.
+- Preparing sprint planning backlogs in `/create-user-stories` or `/sync-backlog`.
 - Grooming and splitting large epics into right-sized stories in `/refine-user-stories`.
 - Auditing user stories against Definition of Ready (DoR) thresholds ($\ge 85\%$).
 
@@ -48,9 +47,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md): Definition of Ready (DoR), Gherkin standard, and Definition of Done (DoD).
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target personas, quarterly OKRs, and North Star metric.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Team sprint velocity, current capacity limits, and architectural bottlenecks.
+- [`.context/conventions.md`](../../.context/conventions.md): Definition of Ready (DoR), Gherkin standard, and Definition of Done (DoD).
+- [`.context/product.md`](../../.context/product.md): Target personas, quarterly OKRs, and North Star metric.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Team sprint velocity, current capacity limits, and architectural bottlenecks.
 
 ### Socratic Inquiry
 The AI agent must interrogate sprint backlog candidates using these diagnostic questions:
@@ -117,6 +116,6 @@ Scenario: Successful form submission with valid inputs
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Target File**: [`.context/conventions.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/conventions.md)
+- **Target File**: [`.context/conventions.md`](../../.context/conventions.md)
 - **Target Section**: `## 🎯 1. Definition of Ready (DoR)` and `## 🔄 5. Operating Model Conventions`
 - **Persistence Protocol**: Maintain updated sprint velocity thresholds, grooming standards, and INVEST slicing guidelines.

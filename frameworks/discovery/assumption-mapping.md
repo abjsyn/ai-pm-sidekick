@@ -64,9 +64,9 @@ Apply this framework when:
 ## 2. 📥 Required `.context/` Inputs & Socratic Questions
 
 ### Mandatory Context Inputs
-- [`.context/product.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/product.md): Target customer segment, core value proposition, and business model assumptions.
-- [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md): Strategic boundaries, budget, and architectural constraints.
-- [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md): Historical customer interview signals, unvalidated hypotheses, and competitor observations.
+- [`.context/product.md`](../../.context/product.md): Target customer segment, core value proposition, and business model assumptions.
+- [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md): Strategic boundaries, budget, and architectural constraints.
+- [`.context/discovery.md`](../../.context/discovery.md): Historical customer interview signals, unvalidated hypotheses, and competitor observations.
 
 ### Socratic Inquiry
 1. **The Fatal Flaw Test**: *"If this single assumption is proven false next Tuesday, does the entire project get cancelled immediately?"* (If yes, Importance = High).
@@ -125,5 +125,5 @@ For every Zone 1 assumption, construct an experiment card:
 
 ## 5. ✍️ `.context/` Write-Back Target
 
-- **Primary Target File**: [`.context/discovery.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/discovery.md) (under `## 🔬 Active Hypotheses & Assumption Mapping (RAT)`).
-- **Secondary Target**: [`.context/strategy-and-constraints.md`](file:///home/marcin/Documents/Projects/ai-pm-sidekick/.context/strategy-and-constraints.md) if critical technical or business model constraints are discovered.
+- **Primary Target File**: [`.context/discovery.md`](../../.context/discovery.md) (under `## 🔬 Active Hypotheses & Assumption Mapping (RAT)`).
+- **Secondary Target**: [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md) if critical technical or business model constraints are discovered.

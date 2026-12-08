@@ -3,19 +3,25 @@
 AI PM Sidekick — MCP Connection & Setup Utility
 Configures MCP (Model Context Protocol) servers for external PM tools:
   - Atlassian (Jira & Confluence)
+  - GitHub Issues & Milestones
+  - Linear (Issues, Cycles, Projects & Triage)
   - Figma
   - Miro
+  - Notion
+  - Google Stitch
 
 Target AI environments:
-  - AGY / Antigravity (.agents/mcp.json or ~/.gemini/antigravity-cli/mcp.json)
-  - Claude Code (.claude/mcp.json or ~/.claude.json)
+  - AGY / Antigravity (.agents/mcp.json)
+  - Claude Code (.claude/mcp.json)
   - Cursor (.cursor/mcp.json)
+  - Workspace Root (mcp.json)
 """
 
 import os
 import sys
 import json
 import argparse
+import shutil
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).parent.parent.resolve()
@@ -38,6 +44,13 @@ DEFAULT_CONFIG = {
                 "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}",
                 "GITHUB_OWNER": "${GITHUB_OWNER}",
                 "GITHUB_REPO": "${GITHUB_REPO}"
+            }
+        },
+        "linear": {
+            "command": "npx",
+            "args": ["-y", "mcp-server-linear"],
+            "env": {
+                "LINEAR_API_KEY": "${LINEAR_API_KEY}"
             }
         },
         "figma": {
@@ -68,19 +81,19 @@ DEFAULT_CONFIG = {
             "env": {
                 "STITCH_API_KEY": "${STITCH_API_KEY}"
             }
-        },
-        "linear": {
-            "command": "npx",
-            "args": ["-y", "mcp-server-linear"],
-            "env": {
-                "LINEAR_API_KEY": "${LINEAR_API_KEY}"
-            }
         }
     }
 }
 
-ENV_TEMPLATE = """# AI PM Sidekick — MCP Integration Credentials
-# Fill in your API credentials below. Do NOT commit real secrets to Git.
+ENV_TEMPLATE = """# AI PM Sidekick — Credentials & User Preferences Template
+# Copy to .env and fill in your API credentials below. Do NOT commit real secrets to Git.
+
+# --- AI Execution Engine (Local CLI or Optional SaaS API Keys) ---
+ACTIVE_ENGINE=
+GEMINI_API_KEY=
+ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+DEFAULT_LLM_PROVIDER=gemini
 
 # --- Atlassian (Jira & Confluence) ---
 ATLASSIAN_HOST=https://your-domain.atlassian.net
@@ -91,6 +104,9 @@ ATLASSIAN_API_TOKEN=your_atlassian_api_token_here
 GITHUB_PERSONAL_ACCESS_TOKEN=your_github_personal_access_token_here
 GITHUB_OWNER=your_github_username_or_org
 GITHUB_REPO=your_github_repo_name
+
+# --- Linear (Cycles, Projects & Issues) ---
+LINEAR_API_KEY=your_linear_api_key_here
 
 # --- Figma ---
 FIGMA_ACCESS_TOKEN=your_figma_personal_access_token_here
@@ -105,9 +121,6 @@ NOTION_ROOT_PAGE_ID=your_notion_root_page_id_here
 # --- Google Stitch ---
 STITCH_API_KEY=your_stitch_api_key_here
 
-# --- Linear (Cycles, Projects & Issues) ---
-LINEAR_API_KEY=your_linear_api_key_here
-
 # --- User Profile & PM Persona ---
 USER_NAME=Paula (Lead PM)
 USER_EMAIL=paula.pm@company.com
@@ -119,6 +132,7 @@ DEFAULT_AC_FORMAT=gherkin
 DEFAULT_STORY_SCALE=fibonacci
 DEFAULT_UI_THEME=stitch
 """
+
 
 def load_env_file(env_path):
     env_vars = {}
@@ -134,19 +148,40 @@ def load_env_file(env_path):
                 env_vars[k.strip()] = v.strip().strip("'\"")
     return env_vars
 
+
+def is_placeholder_value(val):
+    if not val:
+        return True
+    s = val.strip()
+    lower = s.lower()
+    return (
+        lower.startswith("your_")
+        or "your-domain" in lower
+        or lower == "user@company.com"
+        or s.endswith("...")
+        or (s.startswith("${") and s.endswith("}"))
+    )
+
+
 def substitute_env(val, env_map):
     if isinstance(val, str) and val.startswith("${") and val.endswith("}"):
         var_name = val[2:-1]
-        return env_map.get(var_name, os.environ.get(var_name, val))
+        resolved = env_map.get(var_name, os.environ.get(var_name, ""))
+        if resolved and not is_placeholder_value(resolved):
+            return resolved
     return val
 
-def resolve_config(config, env_map):
+
+def resolve_config(config, env_map, inline_secrets=False):
     resolved = json.loads(json.dumps(config))
-    for server_name, server_cfg in resolved.get("mcpServers", {}).items():
+    if not inline_secrets:
+        return resolved
+    for _server_name, server_cfg in resolved.get("mcpServers", {}).items():
         if "env" in server_cfg:
             for k, v in server_cfg["env"].items():
                 server_cfg["env"][k] = substitute_env(v, env_map)
     return resolved
+
 
 def get_target_paths(target):
     paths = []
@@ -160,61 +195,108 @@ def get_target_paths(target):
         paths.append(ROOT_DIR / "mcp.json")
     return paths
 
-def create_env_example():
+
+def ensure_env_example(force_sync=False):
     env_example_path = ROOT_DIR / ".env.example"
-    if not env_example_path.exists():
+    if not env_example_path.exists() or force_sync:
         env_example_path.write_text(ENV_TEMPLATE, encoding="utf-8")
-        print(f"📄 Created template environment file: {env_example_path}")
+        print(f"📄 Synced template environment file: {env_example_path}")
+        return
+
+    existing_vars = load_env_file(env_example_path)
+    template_vars = {}
+    for line in ENV_TEMPLATE.splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            k, v = stripped.split("=", 1)
+            template_vars[k.strip()] = v.strip()
+
+    missing_keys = [k for k in template_vars if k not in existing_vars]
+    if missing_keys:
+        with open(env_example_path, "a", encoding="utf-8") as f:
+            f.write("\n# --- Added by scripts/setup-mcp.py ---\n")
+            for k in missing_keys:
+                f.write(f"{k}={template_vars[k]}\n")
+        print(f"📄 Added missing keys to .env.example: {', '.join(missing_keys)}")
+
+
+def detect_inlined_secrets(mcp_path):
+    if not mcp_path.exists():
+        return []
+    try:
+        data = json.loads(mcp_path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    leaked = []
+    for srv_name, srv_cfg in data.get("mcpServers", {}).items():
+        for k, v in (srv_cfg.get("env") or {}).items():
+            if isinstance(v, str) and v.strip() and not (v.startswith("${") and v.endswith("}")):
+                if any(tok in k.upper() for tok in ("TOKEN", "KEY", "SECRET", "PASSWORD")):
+                    leaked.append(f"{srv_name}.{k}")
+    return leaked
+
 
 def check_status():
     print("🔍 Checking MCP Environment Readiness...\n")
-    
-    # Check Node / NPX
-    import shutil
+
     npx_path = shutil.which("npx")
     node_path = shutil.which("node")
     print(f"  • Node.js executable: {'✅ ' + node_path if node_path else '❌ Not found (Required for MCP servers)'}")
     print(f"  • NPX executable:     {'✅ ' + npx_path if npx_path else '❌ Not found (Required for MCP servers)'}")
-    
-    # Check Env vars
+
     env_path = ROOT_DIR / ".env"
     env_vars = load_env_file(env_path) if env_path.exists() else {}
-    
+
     req_vars = {
         "Atlassian": ["ATLASSIAN_HOST", "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN"],
         "GitHub": ["GITHUB_PERSONAL_ACCESS_TOKEN", "GITHUB_OWNER", "GITHUB_REPO"],
+        "Linear": ["LINEAR_API_KEY"],
         "Figma": ["FIGMA_ACCESS_TOKEN"],
         "Miro": ["MIRO_ACCESS_TOKEN"],
         "Notion": ["NOTION_API_TOKEN"],
         "Google Stitch": ["STITCH_API_KEY"]
     }
-    
-    print("\n🔐 Credential Check:")
+
+    print("\n🔐 Credential Check (.env / environment):")
     for tool, vars_list in req_vars.items():
-        missing = [v for v in vars_list if not env_vars.get(v) and not os.environ.get(v) or env_vars.get(v, "").startswith("your_")]
+        missing = []
+        for v in vars_list:
+            val = env_vars.get(v) or os.environ.get(v, "")
+            if is_placeholder_value(val):
+                missing.append(v)
         if not missing:
             print(f"  • {tool:<14}: ✅ All credentials configured")
         else:
             print(f"  • {tool:<14}: ⚠️  Missing or default: {', '.join(missing)}")
-            
+
     print("\n📁 Checking Target Configuration Files:")
-    for p in [ROOT_DIR / ".agents" / "mcp.json", ROOT_DIR / ".claude" / "mcp.json", ROOT_DIR / ".cursor" / "mcp.json", ROOT_DIR / "mcp.json"]:
+    for p in get_target_paths("all"):
+        rel = p.relative_to(ROOT_DIR)
         if p.exists():
-            print(f"  • {p.relative_to(ROOT_DIR)}: ✅ Present")
+            leaked = detect_inlined_secrets(p)
+            if leaked:
+                print(f"  • {rel}: ⚠️  Present, WARNING: literal secret values detected in {', '.join(leaked)} (re-run setup-mcp.py without --inline-secrets)")
+            else:
+                print(f"  • {rel}: ✅ Present (safe ${{VAR}} references)")
         else:
-            print(f"  • {p.relative_to(ROOT_DIR)}: ❌ Not created yet")
+            print(f"  • {rel}: ❌ Not created yet")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Configure MCP integrations for AI PM Sidekick.")
     parser.add_argument("--target", choices=["agy", "claude", "cursor", "root", "all"], default="all",
                         help="Target AI environment configuration file (default: all)")
-    parser.add_argument("--tool", choices=["atlassian", "github", "figma", "miro", "notion", "stitch", "linear", "all"], default="all",
+    parser.add_argument("--tool", choices=["atlassian", "github", "linear", "figma", "miro", "notion", "stitch", "all"], default="all",
                         help="Specific tool integration to enable (default: all)")
     parser.add_argument("--check", action="store_true", help="Check setup readiness and credentials")
     parser.add_argument("--interactive", action="store_true", help="Prompt interactively for credentials")
+    parser.add_argument("--inline-secrets", action="store_true",
+                        help="Inline plaintext .env credentials into mcp.json (NOT recommended for git-tracked files)")
+    parser.add_argument("--sync-env-example", action="store_true",
+                        help="Force rewrite .env.example from canonical template")
     args = parser.parse_args()
 
-    create_env_example()
+    ensure_env_example(force_sync=args.sync_env_example)
 
     if args.check:
         check_status()
@@ -225,79 +307,87 @@ def main():
 
     if args.interactive:
         print("\n⚙️  Interactive MCP Connection Setup\n")
-        
-        # Atlassian
+
         if args.tool in ("atlassian", "all"):
             print("--- Atlassian (Jira & Confluence) Setup ---")
             host = input(f"Atlassian Host [{env_vars.get('ATLASSIAN_HOST', 'https://your-domain.atlassian.net')}]: ").strip()
-            if host: env_vars['ATLASSIAN_HOST'] = host
+            if host:
+                env_vars["ATLASSIAN_HOST"] = host
             email = input(f"Atlassian Email [{env_vars.get('ATLASSIAN_EMAIL', 'user@company.com')}]: ").strip()
-            if email: env_vars['ATLASSIAN_EMAIL'] = email
-            token = input(f"Atlassian API Token [{env_vars.get('ATLASSIAN_API_TOKEN', '')}]: ").strip()
-            if token: env_vars['ATLASSIAN_API_TOKEN'] = token
+            if email:
+                env_vars["ATLASSIAN_EMAIL"] = email
+            token = input("Atlassian API Token [leave blank to keep existing]: ").strip()
+            if token:
+                env_vars["ATLASSIAN_API_TOKEN"] = token
 
-        # GitHub
         if args.tool in ("github", "all"):
             print("\n--- GitHub (Issues & Milestones) Setup ---")
-            gh_token = input(f"GitHub Personal Access Token [{env_vars.get('GITHUB_PERSONAL_ACCESS_TOKEN', '')}]: ").strip()
-            if gh_token: env_vars['GITHUB_PERSONAL_ACCESS_TOKEN'] = gh_token
+            gh_token = input("GitHub Personal Access Token [leave blank to keep existing]: ").strip()
+            if gh_token:
+                env_vars["GITHUB_PERSONAL_ACCESS_TOKEN"] = gh_token
             gh_owner = input(f"GitHub Owner/Org [{env_vars.get('GITHUB_OWNER', '')}]: ").strip()
-            if gh_owner: env_vars['GITHUB_OWNER'] = gh_owner
+            if gh_owner:
+                env_vars["GITHUB_OWNER"] = gh_owner
             gh_repo = input(f"GitHub Repo Name [{env_vars.get('GITHUB_REPO', '')}]: ").strip()
-            if gh_repo: env_vars['GITHUB_REPO'] = gh_repo
+            if gh_repo:
+                env_vars["GITHUB_REPO"] = gh_repo
 
-        # Figma
-        if args.tool in ("figma", "all"):
-            print("\n--- Figma Setup ---")
-            figma_token = input(f"Figma Personal Access Token [{env_vars.get('FIGMA_ACCESS_TOKEN', '')}]: ").strip()
-            if figma_token: env_vars['FIGMA_ACCESS_TOKEN'] = figma_token
-
-        # Miro
-        if args.tool in ("miro", "all"):
-            print("\n--- Miro Setup ---")
-            miro_token = input(f"Miro Access Token [{env_vars.get('MIRO_ACCESS_TOKEN', '')}]: ").strip()
-            if miro_token: env_vars['MIRO_ACCESS_TOKEN'] = miro_token
-
-        # Notion
-        if args.tool in ("notion", "all"):
-            print("\n--- Notion (Product Wiki & Databases) Setup ---")
-            notion_token = input(f"Notion Integration Token [{env_vars.get('NOTION_API_TOKEN', '')}]: ").strip()
-            if notion_token: env_vars['NOTION_API_TOKEN'] = notion_token
-            notion_page = input(f"Notion Root Page/Database ID [{env_vars.get('NOTION_ROOT_PAGE_ID', '')}]: ").strip()
-            if notion_page: env_vars['NOTION_ROOT_PAGE_ID'] = notion_page
-
-        # Google Stitch
-        if args.tool in ("stitch", "all"):
-            print("\n--- Google Stitch Setup ---")
-            stitch_key = input(f"Google Stitch API Key [{env_vars.get('STITCH_API_KEY', '')}]: ").strip()
-            if stitch_key: env_vars['STITCH_API_KEY'] = stitch_key
-
-        # Linear
         if args.tool in ("linear", "all"):
             print("\n--- Linear (Cycles, Projects & Issues) Setup ---")
-            linear_key = input(f"Linear API Key [{env_vars.get('LINEAR_API_KEY', '')}]: ").strip()
-            if linear_key: env_vars['LINEAR_API_KEY'] = linear_key
+            linear_key = input("Linear API Key [leave blank to keep existing]: ").strip()
+            if linear_key:
+                env_vars["LINEAR_API_KEY"] = linear_key
 
-        # Save to .env
+        if args.tool in ("figma", "all"):
+            print("\n--- Figma Setup ---")
+            figma_token = input("Figma Personal Access Token [leave blank to keep existing]: ").strip()
+            if figma_token:
+                env_vars["FIGMA_ACCESS_TOKEN"] = figma_token
+
+        if args.tool in ("miro", "all"):
+            print("\n--- Miro Setup ---")
+            miro_token = input("Miro Access Token [leave blank to keep existing]: ").strip()
+            if miro_token:
+                env_vars["MIRO_ACCESS_TOKEN"] = miro_token
+
+        if args.tool in ("notion", "all"):
+            print("\n--- Notion (Product Wiki & Databases) Setup ---")
+            notion_token = input("Notion Integration Token [leave blank to keep existing]: ").strip()
+            if notion_token:
+                env_vars["NOTION_API_TOKEN"] = notion_token
+            notion_page = input(f"Notion Root Page/Database ID [{env_vars.get('NOTION_ROOT_PAGE_ID', '')}]: ").strip()
+            if notion_page:
+                env_vars["NOTION_ROOT_PAGE_ID"] = notion_page
+
+        if args.tool in ("stitch", "all"):
+            print("\n--- Google Stitch Setup ---")
+            stitch_key = input("Google Stitch API Key [leave blank to keep existing]: ").strip()
+            if stitch_key:
+                env_vars["STITCH_API_KEY"] = stitch_key
+
         env_content = "\n".join([f"{k}={v}" for k, v in env_vars.items()])
         env_path.write_text(env_content + "\n", encoding="utf-8")
-        print(f"\n✅ Credentials saved to {env_path}\n")
+        print(f"\n✅ Credentials saved locally to {env_path} (git-ignored)\n")
 
-    # Filter tools if requested
     config = json.loads(json.dumps(DEFAULT_CONFIG))
     if args.tool != "all":
         config["mcpServers"] = {k: v for k, v in config["mcpServers"].items() if k == args.tool}
 
-    resolved_config = resolve_config(config, env_vars)
+    if args.inline_secrets:
+        print("⚠️  WARNING: --inline-secrets enabled. Plaintext secrets from .env will be written into target mcp.json files.")
+        print("   Do NOT commit inlined mcp.json files to Git!\n")
+
+    output_config = resolve_config(config, env_vars, inline_secrets=args.inline_secrets)
 
     target_paths = get_target_paths(args.target)
     for p in target_paths:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(resolved_config, indent=2) + "\n", encoding="utf-8")
+        p.write_text(json.dumps(output_config, indent=2) + "\n", encoding="utf-8")
         print(f"🚀 Exported MCP config to: {p}")
 
     print("\n🎉 MCP Configuration Complete!")
     print("Run `python3 scripts/setup-mcp.py --check` anytime to inspect connection status.")
+
 
 if __name__ == "__main__":
     main()
