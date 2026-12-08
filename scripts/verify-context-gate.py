@@ -21,12 +21,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import sys
 import time
 
-SCRIPT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from _paths import add_workspace_arg, get_plugin_root, get_workspace_dir
+
+PLUGIN_ROOT = get_plugin_root()
+SCRIPT_ROOT = PLUGIN_ROOT  # backwards-compatible alias
 
 FORBIDDEN_ARTIFACT_PATTERNS: list[tuple[str, str]] = [
     (r"\[TBD\]", "Unresolved [TBD] placeholder found"),
@@ -65,13 +73,13 @@ def _parse_frontmatter_context_files(skill_md_path: pathlib.Path) -> list[str]:
     return files
 
 
-def load_skill_requirements(workspace_root: pathlib.Path | None = None) -> dict[str, list[str]]:
+def load_skill_requirements(plugin_root: pathlib.Path | None = None) -> dict[str, list[str]]:
     """Loads per-skill required context files dynamically from manifest + SKILL.md frontmatter."""
-    roots = []
-    if workspace_root is not None:
-        roots.append(workspace_root.resolve())
-    if SCRIPT_ROOT not in roots:
-        roots.append(SCRIPT_ROOT)
+    roots: list[pathlib.Path] = []
+    if plugin_root is not None:
+        roots.append(plugin_root.resolve())
+    if PLUGIN_ROOT not in roots:
+        roots.append(PLUGIN_ROOT)
 
     reqs: dict[str, list[str]] = {}
 
@@ -226,8 +234,7 @@ def check_missing_context(
     context_dir: pathlib.Path,
     strict_ceiling: bool = False,
 ) -> tuple[list[str], list[str]]:
-    workspace_root = context_dir.resolve().parent if context_dir.exists() else SCRIPT_ROOT
-    skill_reqs = load_skill_requirements(workspace_root)
+    skill_reqs = load_skill_requirements(PLUGIN_ROOT)
     required_files = skill_reqs.get(skill, [])
     max_lines, max_tokens, chars_per_token = _read_compaction_limits(context_dir)
 
@@ -296,16 +303,36 @@ def extract_invoked_skills(prompt: str, known_skills: dict[str, list[str]]) -> l
     return matched
 
 
-def check_hook(context_dir: pathlib.Path, explicit_skill: str = "") -> int:
+def check_hook(
+    context_dir: pathlib.Path | None = None,
+    explicit_skill: str = "",
+    workspace_arg: str | None = None,
+) -> int:
     payload = read_hook_payload()
     cwd = payload.get("cwd")
-    if isinstance(cwd, str) and cwd and not context_dir.is_absolute() and not context_dir.exists():
-        candidate = pathlib.Path(cwd) / context_dir
-        if candidate.exists():
-            context_dir = candidate
+    has_env_ws = bool((os.environ.get("PM_SIDEKICK_WORKSPACE") or "").strip())
 
-    workspace_root = context_dir.resolve().parent if context_dir.exists() else SCRIPT_ROOT
-    known_skills = load_skill_requirements(workspace_root)
+    if context_dir is None:
+        if workspace_arg is not None or has_env_ws:
+            ws_dir = get_workspace_dir(workspace_arg)
+        elif isinstance(cwd, str) and cwd.strip():
+            ws_dir = pathlib.Path(cwd.strip()).expanduser().resolve()
+        else:
+            ws_dir = get_workspace_dir(None)
+        context_dir = ws_dir / ".context"
+    elif not context_dir.is_absolute():
+        if workspace_arg is not None or has_env_ws:
+            context_dir = (get_workspace_dir(workspace_arg) / context_dir).resolve()
+        elif isinstance(cwd, str) and cwd.strip() and not context_dir.exists():
+            candidate = pathlib.Path(cwd.strip()).expanduser() / context_dir
+            if candidate.exists():
+                context_dir = candidate.resolve()
+            else:
+                context_dir = (get_workspace_dir(None) / context_dir).resolve()
+        else:
+            context_dir = context_dir.resolve()
+
+    known_skills = load_skill_requirements(PLUGIN_ROOT)
 
     if explicit_skill:
         skills_to_check = [explicit_skill] if explicit_skill in known_skills else []
@@ -444,6 +471,7 @@ def check_post_turn(
     artifact_path: pathlib.Path | None = None,
     artifact_type: str = "auto",
     recent_seconds: int = 30,
+    workspace_dir: pathlib.Path | None = None,
 ) -> int:
     """Post-turn lifecycle guard checking populated context ceilings and recent deliverables."""
     max_lines, max_tokens, chars_per_token = _read_compaction_limits(context_dir)
@@ -470,7 +498,7 @@ def check_post_turn(
     if artifact_path is not None:
         return check_verify_stop(artifact_path, artifact_type=artifact_type)
 
-    workspace_root = context_dir.resolve().parent if context_dir.exists() else SCRIPT_ROOT
+    workspace_root = workspace_dir.resolve() if workspace_dir is not None else context_dir.resolve().parent
     docs_dir = workspace_root / "docs"
     checked_artifacts: list[str] = []
     violations: list[str] = []
@@ -727,46 +755,69 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
     return 0 if total_violations == 0 else 2
 
 
+def _resolve_in_workspace(raw_path: str, workspace_dir: pathlib.Path) -> pathlib.Path:
+    p = pathlib.Path(raw_path).expanduser()
+    if p.is_absolute():
+        return p.resolve()
+    return (workspace_dir / p).resolve()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="AI PM Sidekick Mechanical Context, Stop & Repo Gate")
     parser.add_argument("--mode", choices=["pre-skill", "verify-stop", "hook", "check-repo", "post-turn"], required=True)
     parser.add_argument("--skill", type=str, default="", help="Skill name for pre-skill or hook check")
-    parser.add_argument("--context-dir", type=str, default=".context", help="Path to .context directory")
+    add_workspace_arg(parser)
+    parser.add_argument("--context-dir", type=str, default=None, help="Path to .context directory (default: <workspace>/.context)")
     parser.add_argument("--artifact", type=str, default="", help="Artifact file path for verify-stop or post-turn check")
     parser.add_argument("--artifact-type", choices=["auto", "prd", "stories", "generic"], default="auto",
                         help="Artifact type override for verify-stop check")
-    parser.add_argument("--repo-root", type=str, default=str(SCRIPT_ROOT), help="Repository root for check-repo mode")
+    parser.add_argument("--repo-root", type=str, default=None, help="Repository root for check-repo mode (defaults to PLUGIN_ROOT)")
     parser.add_argument("--recent-seconds", type=int, default=30,
                         help="Time window (seconds) for scanning recent docs/**/*.md artifacts in post-turn mode")
     parser.add_argument("--strict-ceiling", action="store_true",
                         help="Block pre-skill when context files exceed 300-line / token soft ceilings")
     args = parser.parse_args()
 
+    if args.mode == "check-repo":
+        if args.workspace is not None:
+            target_repo = get_workspace_dir(args.workspace)
+        elif args.repo_root is not None:
+            target_repo = pathlib.Path(args.repo_root).expanduser().resolve()
+        else:
+            target_repo = PLUGIN_ROOT
+        return check_repo_integrity(target_repo)
+
+    workspace_dir = get_workspace_dir(args.workspace)
+    context_dir = (
+        (workspace_dir / ".context").resolve()
+        if args.context_dir is None
+        else _resolve_in_workspace(args.context_dir, workspace_dir)
+    )
+
     if args.mode == "pre-skill":
         if not args.skill:
             print("ERROR: --skill is required when --mode=pre-skill", file=sys.stderr)
             return 1
-        return check_pre_skill(args.skill, pathlib.Path(args.context_dir), strict_ceiling=args.strict_ceiling)
+        return check_pre_skill(args.skill, context_dir, strict_ceiling=args.strict_ceiling)
 
     if args.mode == "verify-stop":
         if not args.artifact:
             print("ERROR: --artifact is required when --mode=verify-stop", file=sys.stderr)
             return 1
-        return check_verify_stop(pathlib.Path(args.artifact), artifact_type=args.artifact_type)
+        return check_verify_stop(_resolve_in_workspace(args.artifact, workspace_dir), artifact_type=args.artifact_type)
 
     if args.mode == "hook":
-        return check_hook(pathlib.Path(args.context_dir), args.skill)
-
-    if args.mode == "check-repo":
-        return check_repo_integrity(pathlib.Path(args.repo_root))
+        hook_ctx = None if args.context_dir is None else context_dir
+        return check_hook(hook_ctx, args.skill, workspace_arg=args.workspace)
 
     if args.mode == "post-turn":
-        art = pathlib.Path(args.artifact) if args.artifact else None
+        art = _resolve_in_workspace(args.artifact, workspace_dir) if args.artifact else None
         return check_post_turn(
-            pathlib.Path(args.context_dir),
+            context_dir,
             artifact_path=art,
             artifact_type=args.artifact_type,
             recent_seconds=args.recent_seconds,
+            workspace_dir=workspace_dir,
         )
 
     return 0

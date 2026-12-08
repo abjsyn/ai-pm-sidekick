@@ -20,10 +20,17 @@ import subprocess
 from pathlib import Path
 from datetime import datetime
 
-ROOT_DIR = Path(__file__).parent.parent.resolve()
-LAUNCHER_SCRIPT = ROOT_DIR / "scripts" / "launch-ui.py"
-TEMPLATES_CONTEXT_DIR = ROOT_DIR / "templates" / "context"
-DOGFOOD_CONTEXT_DIR = ROOT_DIR / "examples" / "dogfood-context"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from _paths import add_workspace_arg, get_plugin_root, get_workspace_dir
+
+PLUGIN_ROOT = get_plugin_root()
+ROOT_DIR = PLUGIN_ROOT  # backwards-compatible alias
+LAUNCHER_SCRIPT = PLUGIN_ROOT / "scripts" / "launch-ui.py"
+TEMPLATES_CONTEXT_DIR = PLUGIN_ROOT / "templates" / "context"
+DOGFOOD_CONTEXT_DIR = PLUGIN_ROOT / "examples" / "dogfood-context"
 
 # ==============================================================================
 # MANIFEST SCANNERS (Embedded Mode)
@@ -462,6 +469,37 @@ memory_governance:
 # INITIALIZATION RUNNER
 # ==============================================================================
 
+def generate_starter_backlog_md(operating_model: str = "scrum") -> str:
+    """Return a clean starter BACKLOG.md scaffold for a newly initialized workspace."""
+    return (
+        "# Product Backlog (`BACKLOG.md`)\n\n"
+        f"> **Operating Model:** `{operating_model}`  \n"
+        "> **Source of Truth:** Prioritized outcomes and user stories synced with `.context/discovery.md`.\n\n"
+        "---\n\n"
+        "## Now (Active Cycle / Sprint)\n\n"
+        "*No active items staged yet. Run `/ingest-context` and `/create-user-stories` to populate.*\n\n"
+        "## Next (Validated & Ready for Shaping)\n\n"
+        "*No upcoming items queued yet.*\n\n"
+        "## Later (Discovery & Opportunity Candidates)\n\n"
+        "*Capture discovery opportunities in `.context/discovery.md` before promoting items here.*\n"
+    )
+
+
+def _assert_target_in_workspace(path: Path, workspace_dir: Path) -> None:
+    """Ensure every write target resolves inside workspace_dir and never leaks into PLUGIN_ROOT."""
+    resolved_target = path.resolve()
+    resolved_ws = workspace_dir.resolve()
+    resolved_plugin = PLUGIN_ROOT.resolve()
+    if not resolved_target.is_relative_to(resolved_ws):
+        raise RuntimeError(f"Refusing to write outside workspace ({resolved_ws}): {resolved_target}")
+    if (
+        resolved_ws != resolved_plugin
+        and not resolved_ws.is_relative_to(resolved_plugin)
+        and resolved_target.is_relative_to(resolved_plugin)
+    ):
+        raise RuntimeError(f"Refusing to write into PLUGIN_ROOT ({resolved_plugin}): {resolved_target}")
+
+
 def _copy_tree_safe(src: Path, dst: Path, force: bool = False):
     if not src.exists():
         return False
@@ -486,10 +524,11 @@ def _copy_tree_safe(src: Path, dst: Path, force: bool = False):
 
 def copy_runtime_adapters(target_dir: Path, adapter_target: str = "all", force: bool = False, dry_run: bool = False) -> list:
     actions = []
-    if target_dir.resolve() == ROOT_DIR.resolve():
+    if target_dir.resolve() == PLUGIN_ROOT.resolve():
         return actions
 
     base_assets = [
+        ("scripts/_paths.py", "scripts/_paths.py"),
         ("scripts/verify-context-gate.py", "scripts/verify-context-gate.py"),
         ("scripts/manage-inbox.py", "scripts/manage-inbox.py"),
         ("dist/harness-manifest.json", "dist/harness-manifest.json"),
@@ -523,10 +562,11 @@ def copy_runtime_adapters(target_dir: Path, adapter_target: str = "all", force: 
         selected_pairs.extend(adapter_map[adapter_target])
 
     for src_rel, dst_rel in selected_pairs:
-        src_p = ROOT_DIR / src_rel
+        src_p = PLUGIN_ROOT / src_rel
         dst_p = target_dir / dst_rel
         if not src_p.exists():
             continue
+        _assert_target_in_workspace(dst_p, target_dir)
         if dry_run:
             actions.append(f"[dry-run] Would copy {src_rel} -> {dst_rel}")
         else:
@@ -536,7 +576,7 @@ def copy_runtime_adapters(target_dir: Path, adapter_target: str = "all", force: 
 
 
 def initialize_workspace(
-    target_dir: Path,
+    target_dir: Path | None = None,
     mode: str = "standalone",
     tier: str = "standard",
     operating_model: str = "scrum",
@@ -544,11 +584,20 @@ def initialize_workspace(
     dry_run: bool = False,
     seed_dogfood: bool = False,
     copy_adapters: str | None = None,
+    workspace_dir: Path | None = None,
 ) -> dict:
+    chosen_arg = workspace_dir if workspace_dir is not None else target_dir
+    ws_dir = get_workspace_dir(str(chosen_arg)) if chosen_arg is not None else get_workspace_dir()
+    target_dir = ws_dir
+
     context_dir = target_dir / ".context"
     inbox_dir = context_dir / ".inbox"
     docs_dir = target_dir / "docs"
     mockups_dir = target_dir / "mockups"
+    backlog_file = target_dir / "BACKLOG.md"
+    for candidate in (context_dir, inbox_dir, docs_dir, mockups_dir, backlog_file):
+        _assert_target_in_workspace(candidate, target_dir)
+
     source_context = DOGFOOD_CONTEXT_DIR if seed_dogfood else TEMPLATES_CONTEXT_DIR
     source_label = "dogfood example" if seed_dogfood else "clean starter template"
     
@@ -694,7 +743,13 @@ AI PM Sidekick supports 4 delivery operating models configured via `operating_mo
                     dest_file.write_text(conv_text.rstrip() + "\n" + sec5_text, encoding="utf-8")
                 actions_taken.append("Preserved and synced Section 5 Operating Model in .context/conventions.md")
 
-    # 5. Optionally copy verification gate & runtime adapters into external --target-dir
+    # 5. Scaffold starter BACKLOG.md inside workspace if absent (preserve existing backlog)
+    if not backlog_file.exists() and not dry_run:
+        _assert_target_in_workspace(backlog_file, target_dir)
+        backlog_file.write_text(generate_starter_backlog_md(operating_model), encoding="utf-8")
+        actions_taken.append("Created BACKLOG.md")
+
+    # 6. Optionally copy verification gate & runtime adapters into external workspace
     if copy_adapters:
         adapter_actions = copy_runtime_adapters(
             target_dir=target_dir,
@@ -710,6 +765,7 @@ AI PM Sidekick supports 4 delivery operating models configured via `operating_mo
 
     return {
         "status": "success",
+        "workspace_dir": str(target_dir),
         "mode": mode,
         "tier": tier,
         "operating_model": operating_model,
@@ -768,8 +824,9 @@ Examples:
                         help="Operating delivery model: 'scrum' (default), 'shape-up', 'kanban', or 'gist'")
     parser.add_argument("-i", "--interactive", action="store_true",
                         help="Prompt interactively for workspace options (mode, tier, operating model)")
-    parser.add_argument("--target-dir", default=str(ROOT_DIR),
-                        help="Target repository directory to initialize. Default: current workspace")
+    add_workspace_arg(parser)
+    parser.add_argument("--target-dir", default=None,
+                        help="Alias for --workspace (target workspace directory to initialize).")
     parser.add_argument("--no-gui", action="store_true",
                         help="Do not launch the web GUI after initializing (standalone mode only)")
     parser.add_argument("--open", action="store_true",
@@ -786,7 +843,8 @@ Examples:
                         help="Show initialization actions without writing to disk")
 
     args = parser.parse_args()
-    target_path = Path(args.target_dir).resolve()
+    cli_ws = args.workspace if args.workspace is not None else args.target_dir
+    target_path = get_workspace_dir(cli_ws)
 
     mode = args.mode
     tier = args.tier
@@ -833,7 +891,7 @@ Examples:
             if args.open:
                 cmd.append("--open")
             try:
-                subprocess.run(cmd)
+                subprocess.run(cmd, env={**os.environ, "PM_SIDEKICK_WORKSPACE": str(target_path)})
             except KeyboardInterrupt:
                 print("\nPM Command Center stopped.")
         else:
