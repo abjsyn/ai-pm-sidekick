@@ -58,14 +58,24 @@ class TestImp03RegistryAndExports(unittest.TestCase):
     def test_cursor_rules_use_scoped_globs_and_always_apply_false(self):
         cursor_rules = sorted((ROOT_DIR / ".cursor" / "rules").glob("*.mdc"))
         self.assertEqual(len(cursor_rules), 28)  # 26 skills + 2 sub-agent companion rules
+        context_only_rules = {"compact-context.mdc", "agent-discovery-synthesizer.mdc"}
         for mdc in cursor_rules:
             txt = mdc.read_text(encoding="utf-8")
             self.assertNotIn('globs: "*"', txt, f"Wildcard glob found in {mdc.name}")
+            self.assertNotIn("docs/**", txt, f"Broad docs/** glob found in {mdc.name}")
             fm, _ = exporter.parse_yaml_frontmatter(txt)
             self.assertIs(fm.get("alwaysApply"), False, f"Expected alwaysApply: false in {mdc.name}")
-            globs = fm.get("globs")
-            self.assertIsInstance(globs, list, f"Expected list globs in {mdc.name}")
-            self.assertGreaterEqual(len(globs), 1, f"Expected non-empty globs in {mdc.name}")
+            desc = fm.get("description", "")
+            self.assertIsInstance(desc, str)
+            self.assertTrue(desc.strip(), f"Expected non-empty description in {mdc.name}")
+            self.assertLessEqual(len(desc), 220, f"Description too long in {mdc.name}")
+            if mdc.name in context_only_rules:
+                globs = fm.get("globs")
+                self.assertIsInstance(globs, list, f"Expected list globs in {mdc.name}")
+                self.assertGreaterEqual(len(globs), 1, f"Expected non-empty globs in {mdc.name}")
+                self.assertTrue(all(str(g).startswith(".context/") for g in globs), globs)
+            else:
+                self.assertNotIn("globs", fm, f"Expected Agent-Requested mode (no globs) in {mdc.name}")
 
     def test_multi_runtime_subagent_translation(self):
         for aid in ("pm-critic", "discovery-synthesizer"):

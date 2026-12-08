@@ -1,8 +1,5 @@
 ---
 description: "Executes modular strategic, discovery, or prioritization frameworks from frameworks/ over an idea, backlog, or PRD, and synchronizes results back to .context/."
-globs:
-  - ".context/strategy-and-constraints.md"
-  - "frameworks/**/*.md"
 alwaysApply: false
 ---
 # 🧠 Apply Framework Skill

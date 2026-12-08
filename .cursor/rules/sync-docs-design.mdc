@@ -1,11 +1,5 @@
 ---
 description: "Synchronizes PRDs, documentation, discovery maps, and design briefs with knowledge bases (Confluence, Notion) and visual collaboration tools (Figma, Miro) via MCP."
-globs:
-  - ".context/product.md"
-  - ".context/architecture.md"
-  - "templates/prd/*.md"
-  - "templates/design/*.md"
-  - "templates/mcp/*.json"
 alwaysApply: false
 ---
 # Sync Knowledge Base & Design Surfaces (Confluence, Notion, Figma, Miro)

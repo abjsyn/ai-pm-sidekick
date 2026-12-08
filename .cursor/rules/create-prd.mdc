@@ -1,10 +1,5 @@
 ---
 description: "Generates comprehensive Product Requirements Documents (PRDs) across 3 modes: Lean (Startup/MVP), Standard Agile (Growth/Mid-size), and Enterprise (Compliance/Scale)."
-globs:
-  - ".context/*.md"
-  - "templates/prd/*.md"
-  - "templates/user-stories/*.md"
-  - "templates/design/*.md"
 alwaysApply: false
 ---
 # 📝 Product Requirements Document (PRD) Skill

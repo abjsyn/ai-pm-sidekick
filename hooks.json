@@ -1,0 +1,25 @@
+{
+  "description": "Mechanical context hydration and placeholder verification gates for AI PM Sidekick.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py\" --mode hook"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py\" --mode post-turn"
+          }
+        ]
+      }
+    ]
+  }
+}

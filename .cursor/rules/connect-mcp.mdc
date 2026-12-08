@@ -1,9 +1,5 @@
 ---
-description: "Establishes, tests, and manages Model Context Protocol (MCP) integrations for external PM tools: Atlassian (Jira & Confluence), Linear, GitHub Issues, Figma, Miro, Notion, and Google Stitch across AGY, Claude Code, and Cursor IDEs."
-globs:
-  - ".context/*.md"
-  - ".context/harness-config.yaml"
-  - "mcp.json"
+description: "Establishes, tests, and manages Model Context Protocol (MCP) integrations for external PM tools: Atlassian (Jira & Confluence), Linear, GitHub Issues, Figma, Miro, Notion, and Google Stitch across AGY, Claude Code,..."
 alwaysApply: false
 ---
 # 🔌 MCP External Tool Connection Skill

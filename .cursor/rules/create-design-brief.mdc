@@ -1,10 +1,5 @@
 ---
 description: "Creates comprehensive UI/UX Design Briefs including design objectives, user context, step-by-step user flows, component specs, WCAG 2.1 AA accessibility guidelines, and Figma handoff criteria."
-globs:
-  - ".context/*.md"
-  - "templates/prd/*.md"
-  - "templates/user-stories/*.md"
-  - "templates/design/*.md"
 alwaysApply: false
 ---
 # 🎨 UI/UX Design Brief Skill

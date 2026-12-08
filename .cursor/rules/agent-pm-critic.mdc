@@ -1,8 +1,5 @@
 ---
 description: "Isolated, read-only adversarial PM reviewer. Audits PRDs, user stories, and strategy docs against .context/ constraints, hunting for unvalidated assumptions, feature-factory output, and scope creep."
-globs:
-  - ".context/*.md"
-  - "docs/**/*.md"
 alwaysApply: false
 ---
 > **Sub-Agent Permission Scope (`pm-critic`):** Allowed tools: `Read, Grep, Glob`. Prohibited tools: `Write, Edit, Bash`. Max turns: `10`.

@@ -1,9 +1,5 @@
 ---
 description: "Launches the PM Command Center visual web application (GUI) locally on port 3000 and automatically opens it in your default web browser."
-globs:
-  - ".context/*.md"
-  - ".context/harness-config.yaml"
-  - "mcp.json"
 alwaysApply: false
 ---
 # 🚀 Launch PM Command Center Web GUI

@@ -1,8 +1,5 @@
 ---
 description: "Synthesizes recent changes in BACKLOG.md, .context/decisions.md, and docs/ into tailored communications: Executive Weekly Digest, Engineering/Cross-Functional Update, or Customer-Facing Release Notes."
-globs:
-  - ".context/*.md"
-  - "BACKLOG.md"
 alwaysApply: false
 ---
 # 📢 Stakeholder Update & Release Notes Skill

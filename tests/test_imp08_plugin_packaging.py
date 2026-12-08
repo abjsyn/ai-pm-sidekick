@@ -14,6 +14,8 @@ import io
 import json
 import os
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -797,6 +799,110 @@ class TestExternalWorkspaceIsolation(unittest.TestCase):
 
         self.assertEqual(_snapshot_tree_bytes(PLUGIN_ROOT / ".context"), plugin_ctx_before)
         self.assertEqual(_git_status(PLUGIN_ROOT), status_before)
+
+
+class TestMultiProviderPluginManifests(unittest.TestCase):
+    def test_plugin_metadata_and_generated_manifests_schema_and_version_parity(self):
+        exporter = _load_script_module("exporter_imp08", "scripts/export-skills.py")
+        meta = exporter.PLUGIN_METADATA
+        self.assertEqual(meta["name"], "ai-pm-sidekick")
+        self.assertEqual(meta["displayName"], "AI PM Sidekick")
+        self.assertEqual(meta["version"], "1.0.0")
+        self.assertEqual(meta["license"], "MIT")
+        self.assertEqual(meta["repository"], "https://github.com/abjsyn/ai-pm-sidekick")
+        self.assertEqual(meta["logo"], "assets/logo.svg")
+        self.assertGreaterEqual(len(meta["description"]), 120)
+        self.assertLessEqual(len(meta["description"]), 160)
+        self.assertTrue((PLUGIN_ROOT / meta["logo"]).is_file())
+
+        manifest_paths = (
+            "plugin.json",
+            ".antigravity-plugin/plugin.json",
+            ".claude-plugin/plugin.json",
+            ".claude-plugin/marketplace.json",
+            ".cursor-plugin/plugin.json",
+        )
+        parsed = {}
+        for rel in (*manifest_paths, "mcp_config.json", "hooks.json"):
+            fp = PLUGIN_ROOT / rel
+            self.assertTrue(fp.is_file(), f"Missing generated manifest: {rel}")
+            raw = fp.read_text(encoding="utf-8")
+            self.assertNotIn("/home/", raw)
+            self.assertNotIn("/Users/", raw)
+            self.assertNotIn(str(PLUGIN_ROOT), raw)
+            self.assertIsNone(re.search(r"[A-Za-z]:\\\\", raw))
+            parsed[rel] = json.loads(raw)
+
+        for rel in manifest_paths:
+            self.assertEqual(parsed[rel]["name"], meta["name"], f"name mismatch in {rel}")
+            self.assertEqual(parsed[rel]["version"], meta["version"], f"version mismatch in {rel}")
+
+        self.assertEqual(
+            parsed["plugin.json"]["$schema"],
+            "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        )
+
+        agy = parsed[".antigravity-plugin/plugin.json"]
+        self.assertEqual(agy["$schema"], "https://antigravity.google/schemas/v1/plugin.json")
+        self.assertEqual(agy["displayName"], meta["displayName"])
+        self.assertEqual(agy["logo"], meta["logo"])
+        self.assertEqual(agy["mcpConfig"], "mcp_config.json")
+        self.assertEqual(agy["hooks"], "hooks.json")
+        self.assertEqual(len(agy["suggestedPrompts"]), 3)
+        for prompt, prefix in zip(agy["suggestedPrompts"], ("/pm-navigator", "/validate-idea", "/create-prd")):
+            self.assertTrue(prompt.startswith(prefix), f"Prompt {prompt!r} did not start with {prefix!r}")
+
+        mkt = parsed[".claude-plugin/marketplace.json"]
+        self.assertEqual(mkt["plugins"][0]["source"], "./")
+        self.assertEqual(mkt["plugins"][0]["version"], meta["version"])
+
+        cur = parsed[".cursor-plugin/plugin.json"]
+        self.assertEqual(cur["skills"], "skills/")
+        self.assertEqual(cur["agents"], "agents/")
+        self.assertEqual(cur["rules"], ".cursor/rules/")
+        self.assertEqual(cur["mcpServers"], "mcp.json")
+
+        mcp_cfg = parsed["mcp_config.json"]
+        self.assertIn("mcpServers", mcp_cfg)
+        for srv_name, srv_cfg in mcp_cfg["mcpServers"].items():
+            for env_k, env_v in (srv_cfg.get("env") or {}).items():
+                self.assertRegex(
+                    str(env_v),
+                    r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$",
+                    f"Non-placeholder value in mcp_config.json {srv_name}.{env_k}",
+                )
+
+        hooks_cfg = parsed["hooks.json"]
+        self.assertIn("UserPromptSubmit", hooks_cfg["hooks"])
+        self.assertIn("Stop", hooks_cfg["hooks"])
+
+        # Negative test: version mismatch in one manifest is caught by validate_plugin_manifests
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = pathlib.Path(tmp)
+            (tmp_root / "assets").mkdir()
+            shutil.copy2(PLUGIN_ROOT / "assets" / "logo.svg", tmp_root / "assets" / "logo.svg")
+            for rel in (*manifest_paths, "mcp_config.json", "hooks.json"):
+                dest = tmp_root / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(PLUGIN_ROOT / rel, dest)
+            self.assertEqual(exporter.validate_plugin_manifests(tmp_root), [])
+
+            cur_copy = json.loads((tmp_root / ".cursor-plugin" / "plugin.json").read_text(encoding="utf-8"))
+            cur_copy["version"] = "9.9.9"
+            (tmp_root / ".cursor-plugin" / "plugin.json").write_text(json.dumps(cur_copy), encoding="utf-8")
+            errs = exporter.validate_plugin_manifests(tmp_root)
+            self.assertTrue(any("version" in e.lower() for e in errs), errs)
+
+    def test_export_skills_validate_cli_passes(self):
+        proc = subprocess.run(
+            [sys.executable, str(PLUGIN_ROOT / "scripts" / "export-skills.py"), "--validate"],
+            cwd=str(PLUGIN_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("Checking Multi-Provider Plugin Manifests", proc.stdout)
+        self.assertIn("Checking Executable Script Permissions (0755)", proc.stdout)
 
 
 if __name__ == "__main__":

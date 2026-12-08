@@ -1,0 +1,33 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "ai-pm-sidekick",
+  "displayName": "AI PM Sidekick",
+  "version": "1.0.0",
+  "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
+  "license": "MIT",
+  "repository": "https://github.com/abjsyn/ai-pm-sidekick",
+  "homepage": "https://github.com/abjsyn/ai-pm-sidekick",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "AI PM Sidekick Contributors",
+    "url": "https://github.com/abjsyn/ai-pm-sidekick"
+  },
+  "keywords": [
+    "product-management",
+    "prd",
+    "user-stories",
+    "discovery",
+    "strategy",
+    "mcp",
+    "ai-agents"
+  ],
+  "skills": "skills",
+  "agents": "agents",
+  "mcpConfig": "mcp_config.json",
+  "hooks": "hooks.json",
+  "suggestedPrompts": [
+    "/pm-navigator Diagnose our product bottleneck and recommend the optimal framework",
+    "/validate-idea Pressure-test a feature hypothesis across desirability, viability, and feasibility risks",
+    "/create-prd Draft a grounded Standard Agile PRD with INVEST criteria and Gherkin acceptance scenarios"
+  ]
+}

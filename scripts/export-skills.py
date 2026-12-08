@@ -12,6 +12,7 @@ Compiles canonical skills (`skills/`) and modular frameworks (`frameworks/`) int
 
 import os
 import shutil
+import stat
 import re
 import json
 import subprocess
@@ -25,6 +26,41 @@ AGENTS_DIR = ROOT_DIR / "agents"
 CONTEXT_DIR = ROOT_DIR / ".context"
 TEMPLATES_DIR = ROOT_DIR / "templates"
 DIST_DIR = ROOT_DIR / "dist"
+
+PLUGIN_METADATA = {
+    "name": "ai-pm-sidekick",
+    "displayName": "AI PM Sidekick",
+    "version": "1.0.0",
+    "description": (
+        "Local-first AI Product Management harness with 26 skills, "
+        "24 strategy and discovery frameworks, memory inbox governance, and MCP sync."
+    ),
+    "license": "MIT",
+    "repository": "https://github.com/abjsyn/ai-pm-sidekick",
+    "homepage": "https://github.com/abjsyn/ai-pm-sidekick",
+    "logo": "assets/logo.svg",
+    "author": {
+        "name": "AI PM Sidekick Contributors",
+        "url": "https://github.com/abjsyn/ai-pm-sidekick",
+    },
+    "keywords": [
+        "product-management",
+        "prd",
+        "user-stories",
+        "discovery",
+        "strategy",
+        "mcp",
+        "ai-agents",
+    ],
+}
+
+PLUGIN_MANIFEST_REL_PATHS = (
+    "plugin.json",
+    ".antigravity-plugin/plugin.json",
+    ".claude-plugin/plugin.json",
+    ".claude-plugin/marketplace.json",
+    ".cursor-plugin/plugin.json",
+)
 
 VALID_SKILL_CATEGORIES = {
     "ideation",
@@ -383,6 +419,24 @@ def _format_yaml_list(items, indent=2):
     return "\n".join(f'{pad}- "{str(item).replace(chr(34), chr(92) + chr(34))}"' for item in items)
 
 
+def _crisp_cursor_description(desc: str, max_len: int = 220) -> str:
+    """Normalizes a rule description to a single crisp line within max_len chars."""
+    cleaned = re.sub(r"\s+", " ", str(desc or "")).strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    clipped = cleaned[: max_len - 3].rsplit(" ", 1)[0].strip()
+    if not clipped:
+        clipped = cleaned[: max_len - 3].strip()
+    return f"{clipped}..."
+
+
+def _is_context_only_rule(paths: list[str]) -> bool:
+    """Returns True only when every declared path targets `.context/` files."""
+    if not paths:
+        return False
+    return all(str(p).strip().startswith(".context/") for p in paths)
+
+
 def export_to_cursor(skills):
     target_dir = ROOT_DIR / ".cursor" / "rules"
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -393,17 +447,25 @@ def export_to_cursor(skills):
         if existing.name not in valid_files:
             existing.unlink()
     for s in skills:
-        desc_val = s["description"].replace('"', '\\"')
-        globs = s.get("paths") or [".context/*.md"]
-        globs_block = _format_yaml_list(globs, indent=2)
-        mdc_content = (
-            f"---\n"
-            f'description: "{desc_val}"\n'
-            f"globs:\n{globs_block}\n"
-            f"alwaysApply: false\n"
-            f"---\n"
-            f"{s['body']}\n"
-        )
+        desc_val = _crisp_cursor_description(s["description"]).replace('"', '\\"')
+        paths = s.get("paths") or []
+        if _is_context_only_rule(paths):
+            globs_block = _format_yaml_list(paths, indent=2)
+            fm_block = (
+                f"---\n"
+                f'description: "{desc_val}"\n'
+                f"globs:\n{globs_block}\n"
+                f"alwaysApply: false\n"
+                f"---\n"
+            )
+        else:
+            fm_block = (
+                f"---\n"
+                f'description: "{desc_val}"\n'
+                f"alwaysApply: false\n"
+                f"---\n"
+            )
+        mdc_content = f"{fm_block}{s['body']}\n"
         (target_dir / f"{s['id']}.mdc").write_text(mdc_content, encoding="utf-8")
     print(f"✅ Exported {len(skills)} rules to Cursor rules folder: {target_dir}")
 
@@ -697,7 +759,8 @@ def export_manifest(skills, frameworks, context_files, agents=None):
         
     manifest_data = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "version": get_git_version(),
+        "version": PLUGIN_METADATA["version"],
+        "git_version": get_git_version(),
         "generated_at": datetime.now().isoformat(),
         "skills": manifest_skills,
         "frameworks": frameworks,
@@ -821,22 +884,30 @@ def export_subagents(repo_root: Path):
         (gemini_dir / f"{name}.md").write_text(f"{gemini_fm}\n\n{body_clean}\n", encoding="utf-8")
 
         # 4. Cursor Companion Rule (.cursor/rules/agent-<name>.mdc)
-        desc_val = desc.replace('"', '\\"')
-        globs_block = _format_yaml_list(paths, indent=2)
+        desc_val = _crisp_cursor_description(desc).replace('"', '\\"')
         allowed_str = ", ".join(tools) or "None"
         disallowed_str = ", ".join(disallowed) or "None"
         cursor_banner = (
             f"> **Sub-Agent Permission Scope (`{name}`):** "
             f"Allowed tools: `{allowed_str}`. Prohibited tools: `{disallowed_str}`. Max turns: `{max_turns}`."
         )
-        cursor_content = (
-            f"---\n"
-            f'description: "{desc_val}"\n'
-            f"globs:\n{globs_block}\n"
-            f"alwaysApply: false\n"
-            f"---\n"
-            f"{cursor_banner}\n\n{body_clean}\n"
-        )
+        if _is_context_only_rule(paths):
+            globs_block = _format_yaml_list(paths, indent=2)
+            cursor_fm = (
+                f"---\n"
+                f'description: "{desc_val}"\n'
+                f"globs:\n{globs_block}\n"
+                f"alwaysApply: false\n"
+                f"---\n"
+            )
+        else:
+            cursor_fm = (
+                f"---\n"
+                f'description: "{desc_val}"\n'
+                f"alwaysApply: false\n"
+                f"---\n"
+            )
+        cursor_content = f"{cursor_fm}{cursor_banner}\n\n{body_clean}\n"
         (cursor_dir / f"agent-{name}.mdc").write_text(cursor_content, encoding="utf-8")
 
         compiled_agents.append({
@@ -900,13 +971,329 @@ def export_lifecycle_hooks(repo_root: Path):
     vibe_hooks_path.write_text(vibe_content, encoding="utf-8")
     print(f"✅ Generated Mistral Vibe hooks config: {vibe_hooks_path}")
 
-def validate_all():
-    """Validates YAML frontmatter and required sections for all skills, frameworks, and sub-agents."""
+
+def _target_executable_scripts(repo_root: Path) -> list[Path]:
+    return [repo_root / "scripts" / "gui-run", *sorted((repo_root / "scripts").glob("*.py"))]
+
+
+def ensure_executable_scripts(repo_root: Path = ROOT_DIR) -> list[Path]:
+    """Ensures scripts/gui-run and scripts/*.py have executable (0755) permissions."""
+    updated = []
+    for sp in _target_executable_scripts(repo_root):
+        if not sp.is_file():
+            continue
+        mode = stat.S_IMODE(sp.stat().st_mode)
+        if (mode & 0o111) != 0o111:
+            os.chmod(sp, 0o755)
+            updated.append(sp)
+    if updated:
+        rels = ", ".join(str(p.relative_to(repo_root)) for p in updated)
+        print(f"✅ Set executable permissions (0755) on: {rels}")
+    return updated
+
+
+def _sanitize_mcp_config(raw_mcp: dict) -> dict:
+    """Derives an Antigravity mcp_config.json from mcp.json keeping strictly ${VAR} placeholders."""
+    servers = raw_mcp.get("mcpServers")
+    if not isinstance(servers, dict):
+        return {"mcpServers": {}}
+
+    clean_servers = {}
+    for srv_name, srv_cfg in servers.items():
+        if not isinstance(srv_cfg, dict):
+            continue
+        entry = json.loads(json.dumps(srv_cfg))
+        env_block = entry.get("env")
+        if isinstance(env_block, dict):
+            for k, v in list(env_block.items()):
+                if not (isinstance(v, str) and re.fullmatch(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", v)):
+                    env_block[k] = f"${{{k}}}"
+        clean_servers[srv_name] = entry
+    return {"mcpServers": clean_servers}
+
+
+def export_plugin_manifests(repo_root: Path = ROOT_DIR):
+    """Generates and version-syncs multi-provider plugin manifests, mcp_config.json, and hooks.json."""
+    meta = PLUGIN_METADATA
+
+    root_plugin = {
+        "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        "name": meta["name"],
+        "displayName": meta["displayName"],
+        "version": meta["version"],
+        "description": meta["description"],
+        "license": meta["license"],
+        "repository": meta["repository"],
+        "homepage": meta["homepage"],
+        "logo": meta["logo"],
+        "author": meta["author"],
+        "keywords": meta["keywords"],
+        "skills": "skills",
+        "agents": "agents",
+        "hooks": "hooks.json",
+        "mcpServers": "mcp.json",
+    }
+
+    agy_plugin = {
+        "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+        "name": meta["name"],
+        "displayName": meta["displayName"],
+        "version": meta["version"],
+        "description": meta["description"],
+        "license": meta["license"],
+        "repository": meta["repository"],
+        "homepage": meta["homepage"],
+        "logo": meta["logo"],
+        "author": meta["author"],
+        "keywords": meta["keywords"],
+        "skills": "skills",
+        "agents": "agents",
+        "mcpConfig": "mcp_config.json",
+        "hooks": "hooks.json",
+        "suggestedPrompts": [
+            "/pm-navigator Diagnose our product bottleneck and recommend the optimal framework",
+            "/validate-idea Pressure-test a feature hypothesis across desirability, viability, and feasibility risks",
+            "/create-prd Draft a grounded Standard Agile PRD with INVEST criteria and Gherkin acceptance scenarios",
+        ],
+    }
+
+    claude_plugin = {
+        "name": meta["name"],
+        "displayName": meta["displayName"],
+        "version": meta["version"],
+        "description": meta["description"],
+        "license": meta["license"],
+        "repository": meta["repository"],
+        "homepage": meta["homepage"],
+        "logo": meta["logo"],
+        "author": meta["author"],
+        "keywords": meta["keywords"],
+        "skills": "./skills/",
+        "agents": "./agents/",
+        "commands": "./.claude/commands/",
+        "hooks": "./hooks.json",
+        "mcpServers": "./mcp.json",
+    }
+
+    claude_marketplace = {
+        "name": meta["name"],
+        "version": meta["version"],
+        "description": meta["description"],
+        "owner": {
+            "name": meta["author"]["name"],
+            "url": meta["repository"],
+        },
+        "metadata": {
+            "description": meta["description"],
+            "version": meta["version"],
+        },
+        "plugins": [
+            {
+                "name": meta["name"],
+                "displayName": meta["displayName"],
+                "version": meta["version"],
+                "description": meta["description"],
+                "author": meta["author"],
+                "license": meta["license"],
+                "repository": meta["repository"],
+                "homepage": meta["homepage"],
+                "source": "./",
+                "category": "productivity",
+                "keywords": meta["keywords"],
+            }
+        ],
+    }
+
+    cursor_plugin = {
+        "name": meta["name"],
+        "displayName": meta["displayName"],
+        "version": meta["version"],
+        "description": meta["description"],
+        "license": meta["license"],
+        "repository": meta["repository"],
+        "homepage": meta["homepage"],
+        "logo": meta["logo"],
+        "author": meta["author"],
+        "keywords": meta["keywords"],
+        "skills": "skills/",
+        "agents": "agents/",
+        "rules": ".cursor/rules/",
+        "mcpServers": "mcp.json",
+    }
+
+    mcp_src = repo_root / "mcp.json"
+    raw_mcp = json.loads(mcp_src.read_text(encoding="utf-8")) if mcp_src.is_file() else {}
+    mcp_config = _sanitize_mcp_config(raw_mcp)
+
+    hooks_config = {
+        "description": "Mechanical context hydration and placeholder verification gates for AI PM Sidekick.",
+        "hooks": {
+            "UserPromptSubmit": [
+                {
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": 'python3 "${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode hook',
+                        }
+                    ]
+                }
+            ],
+            "Stop": [
+                {
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": 'python3 "${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode post-turn',
+                        }
+                    ]
+                }
+            ],
+        },
+    }
+
+    outputs = {
+        "plugin.json": root_plugin,
+        ".antigravity-plugin/plugin.json": agy_plugin,
+        ".claude-plugin/plugin.json": claude_plugin,
+        ".claude-plugin/marketplace.json": claude_marketplace,
+        ".cursor-plugin/plugin.json": cursor_plugin,
+        "mcp_config.json": mcp_config,
+        "hooks.json": hooks_config,
+    }
+    for rel_path, payload in outputs.items():
+        out_path = repo_root / rel_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"✅ Exported multi-provider plugin manifests (v{meta['version']}): {', '.join(outputs.keys())}")
+
+
+def validate_executable_permissions(repo_root: Path = ROOT_DIR) -> list[str]:
+    """Verifies scripts/gui-run and scripts/*.py carry executable permissions (0755)."""
+    errs = []
+    print("\n🔐 Checking Executable Script Permissions (0755)...")
+    for sp in _target_executable_scripts(repo_root):
+        rel = sp.relative_to(repo_root)
+        if not sp.is_file():
+            errs.append(f"❌ Missing required script: {rel}")
+            continue
+        mode = stat.S_IMODE(sp.stat().st_mode)
+        if (mode & 0o111) != 0o111:
+            errs.append(f"❌ Script '{rel}' is missing executable (0755) permissions (mode={oct(mode)}).")
+        else:
+            print(f"  ✓ executable ({oct(mode)}): {rel}")
+    return errs
+
+
+def validate_plugin_manifests(repo_root: Path = ROOT_DIR) -> list[str]:
+    """Validates all 5 plugin JSON files, mcp_config.json, and hooks.json for schema and version parity."""
+    errs = []
+    print("\n📦 Checking Multi-Provider Plugin Manifests...")
+    parsed: dict[str, dict] = {}
+    all_rel_paths = (*PLUGIN_MANIFEST_REL_PATHS, "mcp_config.json", "hooks.json")
+
+    for rel in all_rel_paths:
+        fp = repo_root / rel
+        if not fp.is_file():
+            errs.append(f"❌ Missing generated manifest file: {rel}")
+            continue
+        raw = fp.read_text(encoding="utf-8")
+        if "/home/" in raw or "/Users/" in raw or str(repo_root) in raw or re.search(r"[A-Za-z]:\\\\", raw):
+            errs.append(f"❌ Manifest '{rel}' contains hardcoded local filesystem path.")
+        try:
+            data = json.loads(raw)
+        except Exception as exc:
+            errs.append(f"❌ Manifest '{rel}' failed JSON parsing: {exc}")
+            continue
+        if not isinstance(data, dict):
+            errs.append(f"❌ Manifest '{rel}' must be a JSON object.")
+            continue
+        parsed[rel] = data
+        print(f"  ✓ json: {rel}")
+
+    if len(parsed) != len(all_rel_paths):
+        return errs
+
+    names = set()
+    versions = set()
+    for rel in PLUGIN_MANIFEST_REL_PATHS:
+        data = parsed[rel]
+        nm = data.get("name")
+        ver = data.get("version")
+        if not isinstance(nm, str) or not nm.strip():
+            errs.append(f"❌ Manifest '{rel}' missing non-empty 'name'.")
+        else:
+            names.add(nm.strip())
+        if not isinstance(ver, str) or not ver.strip():
+            errs.append(f"❌ Manifest '{rel}' missing non-empty 'version'.")
+        else:
+            versions.add(ver.strip())
+
+    if len(names) != 1 or next(iter(names), None) != PLUGIN_METADATA["name"]:
+        errs.append(f"❌ Plugin manifest 'name' mismatch across manifests: {sorted(names)} != {PLUGIN_METADATA['name']!r}")
+    if len(versions) != 1 or next(iter(versions), None) != PLUGIN_METADATA["version"]:
+        errs.append(f"❌ Plugin manifest 'version' mismatch across manifests: {sorted(versions)} != {PLUGIN_METADATA['version']!r}")
+
+    root_p = parsed["plugin.json"]
+    if root_p.get("$schema") != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json":
+        errs.append("❌ 'plugin.json' has unexpected '$schema' URL.")
+
+    agy_p = parsed[".antigravity-plugin/plugin.json"]
+    if agy_p.get("$schema") != "https://antigravity.google/schemas/v1/plugin.json":
+        errs.append("❌ '.antigravity-plugin/plugin.json' has unexpected '$schema' URL.")
+    if not agy_p.get("displayName") or not agy_p.get("logo"):
+        errs.append("❌ '.antigravity-plugin/plugin.json' missing 'displayName' or 'logo'.")
+    elif not (repo_root / str(agy_p["logo"])).is_file():
+        errs.append(f"❌ '.antigravity-plugin/plugin.json' logo asset missing: {agy_p['logo']}")
+    prompts = agy_p.get("suggestedPrompts")
+    expected_prefixes = ("/pm-navigator", "/validate-idea", "/create-prd")
+    if (
+        not isinstance(prompts, list)
+        or len(prompts) != 3
+        or not all(isinstance(p, str) and p.startswith(pref) for p, pref in zip(prompts, expected_prefixes))
+    ):
+        errs.append(f"❌ '.antigravity-plugin/plugin.json' suggestedPrompts must start with {expected_prefixes}.")
+
+    mkt = parsed[".claude-plugin/marketplace.json"]
+    plugins_list = mkt.get("plugins")
+    if not isinstance(plugins_list, list) or not plugins_list or not isinstance(plugins_list[0], dict):
+        errs.append("❌ '.claude-plugin/marketplace.json' must define a non-empty 'plugins' array.")
+    else:
+        entry = plugins_list[0]
+        if entry.get("source") != "./":
+            errs.append("❌ '.claude-plugin/marketplace.json' plugins[0].source must be './'.")
+        if entry.get("name") != PLUGIN_METADATA["name"] or entry.get("version") != PLUGIN_METADATA["version"]:
+            errs.append("❌ '.claude-plugin/marketplace.json' plugins[0] name/version must match PLUGIN_METADATA.")
+
+    cur_p = parsed[".cursor-plugin/plugin.json"]
+    for key, expected_val in (
+        ("skills", "skills/"),
+        ("agents", "agents/"),
+        ("rules", ".cursor/rules/"),
+        ("mcpServers", "mcp.json"),
+    ):
+        if cur_p.get(key) != expected_val:
+            errs.append(f"❌ '.cursor-plugin/plugin.json' field '{key}' must be {expected_val!r}, got {cur_p.get(key)!r}.")
+
+    mcp_cfg = parsed["mcp_config.json"]
+    for srv_name, srv_cfg in (mcp_cfg.get("mcpServers") or {}).items():
+        for env_k, env_v in (srv_cfg.get("env") or {}).items():
+            if not (isinstance(env_v, str) and re.fullmatch(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", env_v)):
+                errs.append(f"❌ 'mcp_config.json' server '{srv_name}' env '{env_k}' must use ${{VAR}} placeholder.")
+
+    hooks_cfg = parsed["hooks.json"]
+    if not isinstance(hooks_cfg.get("hooks"), dict) or "UserPromptSubmit" not in hooks_cfg["hooks"]:
+        errs.append("❌ 'hooks.json' missing 'hooks.UserPromptSubmit'.")
+
+    return errs
+
+def validate_all(check_generated: bool = True):
+    """Validates YAML frontmatter, plugin manifests, script permissions, and required sections."""
     print("=" * 70)
     print("🔍 AI PM Sidekick — Diagnostic Schema & Frontmatter Linter")
     print("=" * 70)
 
     errors = []
+    warnings = []
     canonical_skill_ids = set()
 
     # 1. Validate Skills in skills/*/SKILL.md
@@ -932,7 +1319,7 @@ def validate_all():
             if not fm_name or not isinstance(fm_name, str):
                 errors.append(f"❌ Skill '{folder_name}': Missing or empty 'name' in YAML frontmatter.")
             elif fm_name.strip() != folder_name:
-                errors.append(f"⚠️ Skill '{folder_name}': Frontmatter name '{fm_name.strip()}' differs from folder name '{folder_name}'.")
+                errors.append(f"❌ Skill '{folder_name}': Frontmatter name '{fm_name.strip()}' differs from folder name '{folder_name}'.")
 
             if not fm.get("display_name") or not isinstance(fm.get("display_name"), str):
                 errors.append(f"❌ Skill '{folder_name}': Missing required 'display_name' in YAML frontmatter.")
@@ -951,6 +1338,12 @@ def validate_all():
 
             if not fm.get("description") or not isinstance(fm.get("description"), str):
                 errors.append(f"❌ Skill '{folder_name}': Missing or empty 'description' in YAML frontmatter.")
+            else:
+                norm_desc = re.sub(r"\s+", " ", fm.get("description", "")).strip()
+                if len(norm_desc) > 220:
+                    warnings.append(
+                        f"⚠️ Skill '{folder_name}': description is {len(norm_desc)} chars (<= 220 chars recommended)."
+                    )
 
             paths = fm.get("paths")
             if not paths or not isinstance(paths, list) or not all(isinstance(p, str) and p.strip() for p in paths):
@@ -1103,6 +1496,15 @@ def validate_all():
 
             print(f"  ✓ sub-agent: {stem}")
 
+    if check_generated:
+        errors.extend(validate_plugin_manifests(ROOT_DIR))
+        errors.extend(validate_executable_permissions(ROOT_DIR))
+
+    if warnings:
+        print(f"\n⚠️  Found {len(warnings)} advisory warning(s):")
+        for w in warnings:
+            print(f"  {w}")
+
     print("\n" + "-" * 70)
     if errors:
         print(f"❌ Found {len(errors)} validation error(s):")
@@ -1111,20 +1513,20 @@ def validate_all():
         print("-" * 70)
         return False
     else:
-        print("✅ PASS: All skills, frameworks, and sub-agents strictly conform to diagnostic schemas!")
+        print("✅ PASS: All skills, frameworks, sub-agents, manifests, and script permissions are valid!")
         print("-" * 70)
         return True
 
 def main():
     import sys
     is_validate_only = "--validate" in sys.argv
-    
-    # Run validation automatically before export
-    success = validate_all()
+
+    # Run validation automatically before export (deferring generated manifest/exec checks until after export)
+    success = validate_all(check_generated=is_validate_only)
     if not success:
         print("\n❌ Schema validation failed. Exiting.")
         sys.exit(1)
-        
+
     if is_validate_only:
         print("\n✨ Schema validation completed successfully. All artifacts are compliant.")
         sys.exit(0)
@@ -1132,15 +1534,16 @@ def main():
     if not SKILLS_DIR.exists():
         print(f"Error: Skills directory not found at {SKILLS_DIR}")
         sys.exit(1)
-    
+
     skills = []
     for skill_file in sorted(SKILLS_DIR.glob("*/SKILL.md")):
         skills.append(parse_skill_file(skill_file))
-        
+
     frameworks = parse_frameworks()
     context_files = parse_context_files()
-    
+
     print(f"\nFound {len(skills)} canonical skills, {len(frameworks)} frameworks, and {len(context_files)} context files.")
+    ensure_executable_scripts(ROOT_DIR)
     export_to_agy(skills)
     export_to_cursor(skills)
     export_to_claude(skills)
@@ -1149,7 +1552,16 @@ def main():
     agents = export_subagents(ROOT_DIR)
     export_manifest(skills, frameworks, context_files, agents)
     export_lifecycle_hooks(ROOT_DIR)
-    print("\n🎉 All skill exports and harness generation completed successfully!")
+    export_plugin_manifests(ROOT_DIR)
+
+    post_errors = validate_plugin_manifests(ROOT_DIR) + validate_executable_permissions(ROOT_DIR)
+    if post_errors:
+        print("\n❌ Post-export manifest/permission validation failed:")
+        for err in post_errors:
+            print(f"  {err}")
+        sys.exit(1)
+
+    print("\n🎉 All skill exports and multi-provider plugin manifests completed successfully!")
 
 if __name__ == "__main__":
     main()
