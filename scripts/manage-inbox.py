@@ -16,11 +16,40 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import re
 import secrets
 import sys
 from datetime import datetime, timezone
+
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+try:
+    from _paths import add_workspace_arg, get_plugin_root, get_workspace_dir
+except ImportError:
+    def get_plugin_root() -> pathlib.Path:
+        return pathlib.Path(__file__).resolve().parent.parent
+
+    def get_workspace_dir(cli_arg: str | None = None) -> pathlib.Path:
+        if cli_arg is not None and str(cli_arg).strip() != "":
+            return pathlib.Path(str(cli_arg).strip()).expanduser().resolve()
+        env_workspace = os.environ.get("PM_SIDEKICK_WORKSPACE")
+        if env_workspace is not None and env_workspace.strip() != "":
+            return pathlib.Path(env_workspace.strip()).expanduser().resolve()
+        return pathlib.Path.cwd().resolve()
+
+    def add_workspace_arg(parser: argparse.ArgumentParser) -> argparse.Action:
+        return parser.add_argument(
+            "--workspace",
+            type=str,
+            default=None,
+            help="Target user workspace directory (overrides PM_SIDEKICK_WORKSPACE; defaults to current working directory).",
+        )
+
+PLUGIN_ROOT = get_plugin_root()
 
 PROTECTED_TARGETS: tuple[str, ...] = (
     ".context/product.md",
@@ -134,6 +163,24 @@ def _resolve_target_path(context_dir: pathlib.Path, norm_target: str) -> pathlib
     return context_dir / pathlib.Path(norm_target).name
 
 
+def _resolve_context_dir(
+    context_dir: pathlib.Path | str | None = None,
+    workspace_dir: pathlib.Path | str | None = None,
+) -> pathlib.Path:
+    """Resolve `.context` path strictly inside the active workspace directory."""
+    ws = (
+        pathlib.Path(workspace_dir).expanduser().resolve()
+        if workspace_dir is not None
+        else get_workspace_dir()
+    )
+    if context_dir is None:
+        return (ws / ".context").resolve()
+    ctx_path = pathlib.Path(context_dir).expanduser()
+    if ctx_path.is_absolute():
+        return ctx_path.resolve()
+    return (ws / ctx_path).resolve()
+
+
 def _strip_yaml_scalar(raw_val: str) -> object:
     val = raw_val.strip()
     if not val:
@@ -166,9 +213,12 @@ def _strip_yaml_scalar(raw_val: str) -> object:
     return val
 
 
-def load_governance_config(context_dir: pathlib.Path) -> dict[str, object]:
+def load_governance_config(
+    context_dir: pathlib.Path | None = None,
+    workspace_dir: pathlib.Path | None = None,
+) -> dict[str, object]:
     """Reads `memory_governance` configuration from `<context_dir>/harness-config.yaml`."""
-    ctx_dir = context_dir.resolve()
+    ctx_dir = _resolve_context_dir(context_dir, workspace_dir)
     cfg: dict[str, object] = {
         "mode": "inbox",
         "inbox_dir": ctx_dir / ".inbox",
@@ -437,15 +487,16 @@ def _generate_patch_filename(inbox_dir: pathlib.Path, skill: str, now_utc: datet
 
 
 def stage_patch(
-    context_dir: pathlib.Path,
-    target: str,
-    content: str,
+    context_dir: pathlib.Path | None = None,
+    target: str = "",
+    content: str = "",
     skill: str = "manual",
     target_section: str = "",
     summary: str = "",
+    workspace_dir: pathlib.Path | None = None,
 ) -> dict[str, object]:
     """Stages a candidate Markdown patch in `.context/.inbox/` with `base_sha256`."""
-    ctx_dir = context_dir.resolve()
+    ctx_dir = _resolve_context_dir(context_dir, workspace_dir)
     cfg = load_governance_config(ctx_dir)
     inbox_dir = pathlib.Path(cfg["inbox_dir"])
     inbox_dir.mkdir(parents=True, exist_ok=True)
@@ -523,9 +574,12 @@ def _resolve_patch_file(inbox_dir: pathlib.Path, patch_ref: str) -> pathlib.Path
     return resolved
 
 
-def list_patches(context_dir: pathlib.Path) -> list[dict[str, object]]:
+def list_patches(
+    context_dir: pathlib.Path | None = None,
+    workspace_dir: pathlib.Path | None = None,
+) -> list[dict[str, object]]:
     """Lists pending patches in `.context/.inbox/` along with base SHA-256 staleness state."""
-    ctx_dir = context_dir.resolve()
+    ctx_dir = _resolve_context_dir(context_dir, workspace_dir)
     cfg = load_governance_config(ctx_dir)
     inbox_dir = pathlib.Path(cfg["inbox_dir"])
     if not inbox_dir.is_dir():
@@ -583,12 +637,13 @@ def list_patches(context_dir: pathlib.Path) -> list[dict[str, object]]:
 
 
 def apply_patch(
-    context_dir: pathlib.Path,
-    patch_ref: str,
+    context_dir: pathlib.Path | None = None,
+    patch_ref: str = "",
     force: bool = False,
+    workspace_dir: pathlib.Path | None = None,
 ) -> dict[str, object]:
     """Applies a staged patch if `base_sha256` matches the current target file (or `force=True`)."""
-    ctx_dir = context_dir.resolve()
+    ctx_dir = _resolve_context_dir(context_dir, workspace_dir)
     cfg = load_governance_config(ctx_dir)
     inbox_dir = pathlib.Path(cfg["inbox_dir"])
     patch_path = _resolve_patch_file(inbox_dir, patch_ref)
@@ -639,9 +694,13 @@ def apply_patch(
     }
 
 
-def discard_patch(context_dir: pathlib.Path, patch_ref: str) -> dict[str, object]:
+def discard_patch(
+    context_dir: pathlib.Path | None = None,
+    patch_ref: str = "",
+    workspace_dir: pathlib.Path | None = None,
+) -> dict[str, object]:
     """Deletes a pending patch from `.context/.inbox/` without altering target `.context/` files."""
-    ctx_dir = context_dir.resolve()
+    ctx_dir = _resolve_context_dir(context_dir, workspace_dir)
     cfg = load_governance_config(ctx_dir)
     inbox_dir = pathlib.Path(cfg["inbox_dir"])
     patch_path = _resolve_patch_file(inbox_dir, patch_ref)
@@ -697,9 +756,12 @@ def validate_context_schema(file_path: pathlib.Path) -> tuple[bool, list[str]]:
     return len(violations) == 0, violations
 
 
-def get_context_status(context_dir: pathlib.Path) -> dict[str, object]:
+def get_context_status(
+    context_dir: pathlib.Path | None = None,
+    workspace_dir: pathlib.Path | None = None,
+) -> dict[str, object]:
     """Computes token budgets, ceiling status, schema validity, and inbox backlog summary."""
-    ctx_dir = context_dir.resolve()
+    ctx_dir = _resolve_context_dir(context_dir, workspace_dir)
     cfg = load_governance_config(ctx_dir)
     max_tokens = int(cfg["max_tokens_per_file"])
     chars_per_token = max(1, int(cfg["chars_per_token_estimate"]))
@@ -779,16 +841,17 @@ def get_context_status(context_dir: pathlib.Path) -> dict[str, object]:
 
 
 def archive_decisions(
-    context_dir: pathlib.Path,
+    context_dir: pathlib.Path | None = None,
     keep_recent: int | None = None,
     force: bool = False,
     dry_run: bool = False,
+    workspace_dir: pathlib.Path | None = None,
 ) -> dict[str, object]:
     """
     Moves older PDR entries **verbatim** from `.context/decisions.md` into `.context/decisions-archive.md`,
     preserving the newest `keep_recent` PDRs intact without summarizing or rewriting history.
     """
-    ctx_dir = context_dir.resolve()
+    ctx_dir = _resolve_context_dir(context_dir, workspace_dir)
     cfg = load_governance_config(ctx_dir)
     keep_n = int(cfg["preserve_recent_entries"]) if keep_recent is None else max(1, int(keep_recent))
     max_tokens = int(cfg["max_tokens_per_file"])
@@ -946,7 +1009,9 @@ def _emit(payload: dict[str, object], as_json: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--context-dir", type=str, default=argparse.SUPPRESS, help="Path to .context directory (default: .context)")
+    ws_action = add_workspace_arg(common)
+    ws_action.default = argparse.SUPPRESS
+    common.add_argument("--context-dir", type=str, default=argparse.SUPPRESS, help="Path to .context directory (default: <workspace>/.context)")
     common.add_argument("--format", choices=["table", "json"], default=argparse.SUPPRESS, help="Output format (default: table)")
     common.add_argument("--json", action="store_true", dest="as_json", default=argparse.SUPPRESS, help="Emit JSON output")
 
@@ -985,7 +1050,8 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     as_json = bool(getattr(args, "as_json", False) or getattr(args, "format", "table") == "json")
-    ctx_dir = pathlib.Path(getattr(args, "context_dir", ".context"))
+    workspace_dir = get_workspace_dir(getattr(args, "workspace", None))
+    ctx_dir = _resolve_context_dir(getattr(args, "context_dir", None), workspace_dir=workspace_dir)
 
     try:
         if args.command == "list":
@@ -1001,7 +1067,11 @@ def main(argv: list[str] | None = None) -> int:
             if args.content is not None:
                 raw_content = args.content
             elif args.content_file is not None:
-                raw_content = pathlib.Path(args.content_file).read_text(encoding="utf-8")
+                cf_path = pathlib.Path(args.content_file).expanduser()
+                if not cf_path.is_absolute():
+                    ws_cf = (workspace_dir / cf_path).resolve()
+                    cf_path = ws_cf if ws_cf.is_file() else cf_path.resolve()
+                raw_content = cf_path.read_text(encoding="utf-8")
             elif not sys.stdin.isatty():
                 raw_content = sys.stdin.read()
             else:
@@ -1036,11 +1106,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "validate-schema":
-            targets = (
-                [pathlib.Path(args.file)]
-                if args.file
-                else [ctx_dir / pathlib.Path(t).name for t in ALLOWED_TARGETS if (ctx_dir / pathlib.Path(t).name).is_file()]
-            )
+            if args.file:
+                f_path = pathlib.Path(args.file).expanduser()
+                if not f_path.is_absolute():
+                    ws_f = (workspace_dir / f_path).resolve()
+                    ctx_f = (ctx_dir / f_path).resolve()
+                    f_path = ws_f if ws_f.is_file() else (ctx_f if ctx_f.is_file() else ws_f)
+                targets = [f_path]
+            else:
+                targets = [ctx_dir / pathlib.Path(t).name for t in ALLOWED_TARGETS if (ctx_dir / pathlib.Path(t).name).is_file()]
             all_ok = True
             results: list[dict[str, object]] = []
             for tf in targets:

@@ -30,7 +30,25 @@ def _load_paths_module():
     return mod
 
 
+def _load_script_module(name: str, rel_path: str):
+    spec = importlib.util.spec_from_file_location(name, PLUGIN_ROOT / rel_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    return mod
+
+
 paths = _load_paths_module()
+
+
+def _snapshot_tree_bytes(root: pathlib.Path) -> dict[str, bytes]:
+    if not root.exists():
+        return {}
+    return {
+        str(p.relative_to(root)): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
 
 
 def _git_status(repo_root: pathlib.Path, *extra_paths: str) -> str:
@@ -318,6 +336,222 @@ class TestExternalWorkspaceIsolation(unittest.TestCase):
             self.assertEqual(target_proc.returncode, 0, target_proc.stdout + target_proc.stderr)
             self.assertTrue((target_ws / ".context" / "product.md").is_file())
             self.assertTrue((target_ws / "BACKLOG.md").is_file())
+
+        self.assertEqual(_git_status(PLUGIN_ROOT), status_before)
+
+    def test_external_workspace_manage_inbox_lifecycle_without_plugin_writes(self):
+        status_before = _git_status(PLUGIN_ROOT)
+        plugin_ctx_before = _snapshot_tree_bytes(PLUGIN_ROOT / ".context")
+        inbox_mod = _load_script_module("manage_inbox_ext", "scripts/manage-inbox.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws_dir = pathlib.Path(tmp).resolve()
+            self.assertFalse(ws_dir.is_relative_to(PLUGIN_ROOT))
+            env_clean = {k: v for k, v in os.environ.items() if k != "PM_SIDEKICK_WORKSPACE"}
+
+            # 1. Initialize external workspace
+            init_proc = subprocess.run(
+                [sys.executable, str(PLUGIN_ROOT / "scripts" / "init-workspace.py"), "--workspace", str(ws_dir), "--no-gui"],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(init_proc.returncode, 0, init_proc.stdout + init_proc.stderr)
+
+            # 2. Stage a patch using CLI --workspace
+            stage_proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(PLUGIN_ROOT / "scripts" / "manage-inbox.py"),
+                    "--workspace",
+                    str(ws_dir),
+                    "--json",
+                    "stage",
+                    "--target",
+                    ".context/decisions.md",
+                    "--skill",
+                    "validate-idea",
+                    "--section",
+                    "## 📚 Product Decision Records (PDRs)",
+                    "--summary",
+                    "External workspace PDR-901",
+                    "--content",
+                    "### PDR-901: External Workspace Isolation\n- **Date**: 2026-12-08\n- **Decision Taken**: Keep inbox in workspace.",
+                ],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(stage_proc.returncode, 0, stage_proc.stdout + stage_proc.stderr)
+            staged = json.loads(stage_proc.stdout)
+            self.assertTrue(staged["ok"])
+            patch_path = pathlib.Path(staged["path"]).resolve()
+            self.assertTrue(patch_path.is_file())
+            self.assertTrue(patch_path.is_relative_to(ws_dir / ".context" / ".inbox"))
+
+            # 3. Verify `list` (both --workspace before and after subcommand) and `status`
+            for list_cmd in (
+                [
+                    sys.executable,
+                    str(PLUGIN_ROOT / "scripts" / "manage-inbox.py"),
+                    "--workspace",
+                    str(ws_dir),
+                    "--json",
+                    "list",
+                ],
+                [
+                    sys.executable,
+                    str(PLUGIN_ROOT / "scripts" / "manage-inbox.py"),
+                    "list",
+                    "--workspace",
+                    str(ws_dir),
+                    "--json",
+                ],
+            ):
+                list_proc = subprocess.run(
+                    list_cmd,
+                    cwd=str(PLUGIN_ROOT),
+                    env=env_clean,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(list_proc.returncode, 0, list_proc.stdout + list_proc.stderr)
+                list_payload = json.loads(list_proc.stdout)
+                self.assertEqual(list_payload["count"], 1)
+                self.assertEqual(list_payload["stale_count"], 0)
+                self.assertEqual(list_payload["patches"][0]["patch_id"], staged["patch_id"])
+
+            status_proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(PLUGIN_ROOT / "scripts" / "manage-inbox.py"),
+                    "--workspace",
+                    str(ws_dir),
+                    "--json",
+                    "status",
+                ],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(status_proc.returncode, 0, status_proc.stdout + status_proc.stderr)
+            status_payload = json.loads(status_proc.stdout)
+            self.assertEqual(pathlib.Path(status_payload["context_dir"]).resolve(), (ws_dir / ".context").resolve())
+            self.assertEqual(status_payload["inbox"]["pending_count"], 1)
+
+            # 4. Apply staged patch cleanly in external workspace
+            apply_proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(PLUGIN_ROOT / "scripts" / "manage-inbox.py"),
+                    "--workspace",
+                    str(ws_dir),
+                    "--json",
+                    "apply",
+                    staged["patch_id"],
+                ],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(apply_proc.returncode, 0, apply_proc.stdout + apply_proc.stderr)
+            apply_payload = json.loads(apply_proc.stdout)
+            self.assertTrue(apply_payload["ok"])
+            self.assertEqual(apply_payload["status"], "applied")
+            self.assertFalse(patch_path.exists())
+            decisions_text = (ws_dir / ".context" / "decisions.md").read_text(encoding="utf-8")
+            self.assertIn("PDR-901: External Workspace Isolation", decisions_text)
+
+            # 5. Exercise library-level workspace_dir API without passing context_dir
+            lib_staged = inbox_mod.stage_patch(
+                target=".context/decisions.md",
+                content="### PDR-902: Discardable Library Draft\n- **Decision Taken**: Test discard.",
+                skill="validate-idea",
+                target_section="## 📚 Product Decision Records (PDRs)",
+                workspace_dir=ws_dir,
+            )
+            self.assertTrue(pathlib.Path(lib_staged["path"]).resolve().is_relative_to(ws_dir / ".context" / ".inbox"))
+            self.assertEqual(len(inbox_mod.list_patches(workspace_dir=ws_dir)), 1)
+            lib_status = inbox_mod.get_context_status(workspace_dir=ws_dir)
+            self.assertEqual(pathlib.Path(lib_status["context_dir"]).resolve(), (ws_dir / ".context").resolve())
+            discarded = inbox_mod.discard_patch(patch_ref=lib_staged["patch_id"], workspace_dir=ws_dir)
+            self.assertEqual(discarded["status"], "discarded")
+            self.assertEqual(len(inbox_mod.list_patches(workspace_dir=ws_dir)), 0)
+
+        self.assertEqual(_snapshot_tree_bytes(PLUGIN_ROOT / ".context"), plugin_ctx_before)
+        self.assertEqual(_git_status(PLUGIN_ROOT), status_before)
+
+    def test_external_workspace_setup_mcp_status_and_export_without_plugin_writes(self):
+        status_before = _git_status(PLUGIN_ROOT)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws_dir = pathlib.Path(tmp).resolve()
+            self.assertFalse(ws_dir.is_relative_to(PLUGIN_ROOT))
+            env_clean = {
+                k: v for k, v in os.environ.items()
+                if k not in ("PM_SIDEKICK_WORKSPACE", "LINEAR_API_KEY")
+            }
+
+            # 1. --check on empty external workspace is read-only and succeeds
+            check_empty = subprocess.run(
+                [sys.executable, str(PLUGIN_ROOT / "scripts" / "setup-mcp.py"), "--workspace", str(ws_dir), "--check"],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(check_empty.returncode, 0, check_empty.stdout + check_empty.stderr)
+            self.assertIn("Checking MCP Environment Readiness", check_empty.stdout)
+            self.assertIn("Not created yet", check_empty.stdout)
+            self.assertEqual(list(ws_dir.iterdir()), [])
+
+            # 2. Write .env in external workspace and generate configs strictly inside ws_dir
+            secret_token = "lin_api_test_secret_999"
+            (ws_dir / ".env").write_text(f"LINEAR_API_KEY={secret_token}\n", encoding="utf-8")
+
+            export_proc = subprocess.run(
+                [sys.executable, str(PLUGIN_ROOT / "scripts" / "setup-mcp.py"), "--workspace", str(ws_dir), "--target", "all"],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(export_proc.returncode, 0, export_proc.stdout + export_proc.stderr)
+
+            expected_files = (
+                ws_dir / ".env.example",
+                ws_dir / "mcp.json",
+                ws_dir / ".agents" / "mcp.json",
+                ws_dir / ".claude" / "mcp.json",
+                ws_dir / ".cursor" / "mcp.json",
+            )
+            for fp in expected_files:
+                self.assertTrue(fp.is_file(), f"Missing exported workspace file: {fp}")
+
+            root_mcp_raw = (ws_dir / "mcp.json").read_text(encoding="utf-8")
+            self.assertNotIn(secret_token, root_mcp_raw)
+            root_mcp = json.loads(root_mcp_raw)
+            servers = root_mcp.get("mcpServers", {})
+            for tool_name in ("atlassian", "github", "linear", "figma", "miro", "notion", "stitch"):
+                self.assertIn(tool_name, servers)
+            self.assertEqual(servers["linear"]["env"]["LINEAR_API_KEY"], "${LINEAR_API_KEY}")
+
+            # 3. Re-run --check against external workspace and confirm safe ${VAR} + Linear credential detection
+            check_after = subprocess.run(
+                [sys.executable, str(PLUGIN_ROOT / "scripts" / "setup-mcp.py"), "--workspace", str(ws_dir), "--check"],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(check_after.returncode, 0, check_after.stdout + check_after.stderr)
+            self.assertIn("Present (safe ${VAR} references)", check_after.stdout)
+            self.assertIn("Linear", check_after.stdout)
+            self.assertIn("All credentials configured", check_after.stdout)
 
         self.assertEqual(_git_status(PLUGIN_ROOT), status_before)
 
