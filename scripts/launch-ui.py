@@ -5,8 +5,10 @@ Launches a local HTTP server with full REST API support for managing skills,
 generating deliverables, inspecting artifacts, and testing MCP integrations.
 
 Usage:
-  python3 scripts/launch-ui.py [--port 3000] [--open]
+  python3 scripts/launch-ui.py [--workspace <dir>] [--port 3000] [--open]
 """
+
+from __future__ import annotations
 
 import os
 import sys
@@ -26,22 +28,36 @@ from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 
-ROOT_DIR = Path(__file__).parent.parent.resolve()
-UI_DIR = ROOT_DIR / "ui"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from _paths import add_workspace_arg, get_plugin_root, get_workspace_dir
+
+# Read-only harness / plugin assets live strictly under PLUGIN_ROOT
+PLUGIN_ROOT = get_plugin_root()
+UI_DIR = PLUGIN_ROOT / "ui"
 UI_VIEWS_DIR = UI_DIR / "views"
 UI_STITCH_DIR = UI_DIR / "stitch"
 UI_SPECS_DIR = UI_DIR / "specs"
 UI_MAIN_FILE = UI_VIEWS_DIR / "pm-command-center.html"
 MOCKUP_FILE = UI_MAIN_FILE  # Backwards compatibility alias
-ASSETS_DIR = ROOT_DIR / "assets"
-SKILLS_DIR = ROOT_DIR / "skills"
-DOCS_DIR = ROOT_DIR / "docs"
-TEMPLATES_DIR = ROOT_DIR / "templates"
-MOCKUPS_DIR = ROOT_DIR / "mockups"
-CONTEXT_DIR = ROOT_DIR / ".context"
-ENV_FILE = ROOT_DIR / ".env"
-ENV_EXAMPLE = ROOT_DIR / ".env.example"
-DIST_DIR = ROOT_DIR / "dist"
+ASSETS_DIR = PLUGIN_ROOT / "assets"
+SKILLS_DIR = PLUGIN_ROOT / "skills"
+TEMPLATES_DIR = PLUGIN_ROOT / "templates"
+FRAMEWORKS_DIR = PLUGIN_ROOT / "frameworks"
+DIST_DIR = PLUGIN_ROOT / "dist"
+
+# Mutable user workspace state lives strictly under WORKSPACE_DIR
+WORKSPACE_DIR = get_workspace_dir()
+_CONFIGURED_WORKSPACE_DIR = WORKSPACE_DIR
+ROOT_DIR = WORKSPACE_DIR  # Legacy workspace root alias
+DOCS_DIR = WORKSPACE_DIR / "docs"
+MOCKUPS_DIR = WORKSPACE_DIR / "mockups"
+CONTEXT_DIR = WORKSPACE_DIR / ".context"
+ENV_FILE = WORKSPACE_DIR / ".env"
+ENV_EXAMPLE = WORKSPACE_DIR / ".env.example"
+
 CURRENT_HOST = "127.0.0.1"
 CURRENT_PORT = 3000
 SESSION_TOKEN = secrets.token_urlsafe(32)
@@ -49,11 +65,78 @@ ALLOW_UNSAFE_CLI_EXEC = False
 _INBOX_MANAGER = None
 
 
+def configure_workspace(workspace: Path | str | None = None) -> Path:
+    """Bind mutable workspace globals to the resolved target workspace directory."""
+    global WORKSPACE_DIR, _CONFIGURED_WORKSPACE_DIR, ROOT_DIR
+    global DOCS_DIR, MOCKUPS_DIR, CONTEXT_DIR, ENV_FILE, ENV_EXAMPLE
+    ws = (
+        Path(workspace).expanduser().resolve()
+        if workspace is not None and str(workspace).strip() != ""
+        else get_workspace_dir()
+    )
+    WORKSPACE_DIR = ws
+    _CONFIGURED_WORKSPACE_DIR = ws
+    ROOT_DIR = ws
+    DOCS_DIR = ws / "docs"
+    MOCKUPS_DIR = ws / "mockups"
+    CONTEXT_DIR = ws / ".context"
+    ENV_FILE = ws / ".env"
+    ENV_EXAMPLE = ws / ".env.example"
+    return ws
+
+
+def _active_workspace_dir() -> Path:
+    if WORKSPACE_DIR != _CONFIGURED_WORKSPACE_DIR:
+        return Path(WORKSPACE_DIR).expanduser().resolve()
+    if ROOT_DIR != _CONFIGURED_WORKSPACE_DIR:
+        return Path(ROOT_DIR).expanduser().resolve()
+    return _CONFIGURED_WORKSPACE_DIR
+
+
+def _active_context_dir() -> Path:
+    if CONTEXT_DIR != (_CONFIGURED_WORKSPACE_DIR / ".context"):
+        return Path(CONTEXT_DIR).expanduser().resolve()
+    return (_active_workspace_dir() / ".context").resolve()
+
+
+def _active_inbox_workspace_dir() -> Path:
+    if CONTEXT_DIR != (_CONFIGURED_WORKSPACE_DIR / ".context"):
+        return Path(CONTEXT_DIR).expanduser().resolve().parent
+    return _active_workspace_dir()
+
+
+def _active_docs_dir() -> Path:
+    if DOCS_DIR != (_CONFIGURED_WORKSPACE_DIR / "docs"):
+        return Path(DOCS_DIR).expanduser().resolve()
+    return (_active_workspace_dir() / "docs").resolve()
+
+
+def _active_mockups_dir() -> Path:
+    if MOCKUPS_DIR != (_CONFIGURED_WORKSPACE_DIR / "mockups"):
+        return Path(MOCKUPS_DIR).expanduser().resolve()
+    return (_active_workspace_dir() / "mockups").resolve()
+
+
+def _active_env_file() -> Path:
+    if ENV_FILE != (_CONFIGURED_WORKSPACE_DIR / ".env"):
+        return Path(ENV_FILE).expanduser().resolve()
+    return (_active_workspace_dir() / ".env").resolve()
+
+
+def _active_env_example() -> Path:
+    if ENV_EXAMPLE != (_CONFIGURED_WORKSPACE_DIR / ".env.example"):
+        return Path(ENV_EXAMPLE).expanduser().resolve()
+    ws_example = (_active_workspace_dir() / ".env.example").resolve()
+    if ws_example.exists():
+        return ws_example
+    return (PLUGIN_ROOT / ".env.example").resolve()
+
+
 def _get_inbox_manager():
-    """Loads scripts/manage-inbox.py deterministically as an internal helper module."""
+    """Loads scripts/manage-inbox.py deterministically from PLUGIN_ROOT."""
     global _INBOX_MANAGER
     if _INBOX_MANAGER is None:
-        spec = importlib.util.spec_from_file_location("manage_inbox", ROOT_DIR / "scripts" / "manage-inbox.py")
+        spec = importlib.util.spec_from_file_location("manage_inbox", PLUGIN_ROOT / "scripts" / "manage-inbox.py")
         if spec is None or spec.loader is None:
             raise RuntimeError("Unable to load scripts/manage-inbox.py")
         mod = importlib.util.module_from_spec(spec)
@@ -115,13 +198,15 @@ def _read_env_path(target):
     return env_vars
 
 def parse_env_file():
-    if ENV_FILE.exists():
-        return _read_env_path(ENV_FILE)
-    return _read_env_path(ENV_EXAMPLE)
+    env_file = _active_env_file()
+    if env_file.exists():
+        return _read_env_path(env_file)
+    return _read_env_path(_active_env_example())
 
 def write_env_file(data):
-    current = _read_env_path(ENV_FILE)
-    example_defaults = _read_env_path(ENV_EXAMPLE)
+    env_file = _active_env_file()
+    current = _read_env_path(env_file)
+    example_defaults = _read_env_path(_active_env_example())
     clear_secrets = set(data.get("clear_secrets") or [])
 
     def pick_value(payload_key, env_key, fallback=""):
@@ -240,7 +325,8 @@ def write_env_file(data):
             lines.append(f"{k}={v}")
 
     lines.append("")
-    with open(ENV_FILE, "w", encoding="utf-8") as f:
+    env_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(env_file, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
 DEFAULT_MEMORY_GOVERNANCE = {
@@ -272,7 +358,7 @@ def _strip_yaml_scalar(raw_val):
     return val
 
 def parse_harness_config():
-    config_file = CONTEXT_DIR / "harness-config.yaml"
+    config_file = _active_context_dir() / "harness-config.yaml"
     config = {
         "mode": "standalone",
         "default_tier": "standard",
@@ -473,13 +559,15 @@ def write_harness_config(updates):
         current["memory_governance"] = merged_mg
 
     yaml_text = serialize_harness_config(current)
-    config_file = CONTEXT_DIR / "harness-config.yaml"
+    ctx_dir = _active_context_dir()
+    ctx_dir.mkdir(parents=True, exist_ok=True)
+    config_file = ctx_dir / "harness-config.yaml"
     config_file.write_text(yaml_text, encoding="utf-8")
     return current
 
 def get_mcp_status():
     env_vars = parse_env_file()
-    mcp_file = ROOT_DIR / "mcp.json"
+    mcp_file = _active_workspace_dir() / "mcp.json"
     mcp_servers = {}
     if mcp_file.exists():
         try:
@@ -567,8 +655,10 @@ def get_context_overview():
         "decisions.md": "/validate-idea Record key product decisions and trade-offs into .context/decisions.md"
     }
 
-    if CONTEXT_DIR.exists():
-        for p in sorted(CONTEXT_DIR.glob("*")):
+    ctx_dir = _active_context_dir()
+    ws_dir = _active_inbox_workspace_dir()
+    if ctx_dir.exists():
+        for p in sorted(ctx_dir.glob("*")):
             if p.name.startswith("."):
                 continue
             content = p.read_text(encoding="utf-8")
@@ -619,7 +709,7 @@ def get_context_overview():
     mcp_status = get_mcp_status()
     inbox_patches = []
     try:
-        inbox_patches = _get_inbox_manager().list_patches(CONTEXT_DIR)
+        inbox_patches = _get_inbox_manager().list_patches(ctx_dir, workspace_dir=ws_dir)
     except Exception:
         inbox_patches = []
     stale_inbox_count = sum(1 for p in inbox_patches if p.get("stale"))
@@ -708,7 +798,7 @@ def get_all_skills():
                 "category": category,
                 "icon": icon,
                 "color": color,
-                "path": str(skill_file.relative_to(ROOT_DIR))
+                "path": str(skill_file.relative_to(PLUGIN_ROOT)).replace("\\", "/")
             })
     return skills
 
@@ -732,35 +822,41 @@ def read_skill_content(skill_id):
     content = target.read_text(encoding="utf-8")
     return {
         "skill": skill_id.strip(),
-        "path": str(target.relative_to(ROOT_DIR)),
+        "path": str(target.relative_to(PLUGIN_ROOT)).replace("\\", "/"),
         "content": content
     }
 
 def save_skill_content(data):
+    if _active_workspace_dir() != PLUGIN_ROOT.resolve():
+        raise PermissionError("Cannot modify read-only plugin skills from an external workspace")
     skill_id = data.get("skill", "")
     content = data.get("content")
     if not isinstance(content, str):
         raise ValueError("Missing 'content' parameter")
     target = resolve_skill_file(skill_id)
     target.write_text(content, encoding="utf-8")
+    rel_skill = str(target.relative_to(PLUGIN_ROOT)).replace("\\", "/")
     return {
         "success": True,
         "skill": skill_id.strip(),
-        "path": str(target.relative_to(ROOT_DIR)),
-        "message": f"Saved {target.relative_to(ROOT_DIR)}"
+        "path": rel_skill,
+        "message": f"Saved {rel_skill}"
     }
 
 def get_all_artifacts():
     artifacts = []
+    ws_dir = _active_workspace_dir()
+    docs_dir = _active_docs_dir()
+    mockups_dir = _active_mockups_dir()
     
     # 1. Scan docs/**/*.md
-    if DOCS_DIR.exists():
-        for p in sorted(DOCS_DIR.rglob("*")):
+    if docs_dir.exists():
+        for p in sorted(docs_dir.rglob("*")):
             if p.is_dir() or p.name.startswith(".") or p.name in (".gitkeep", "README.md"):
                 continue
             if p.suffix in (".md", ".txt", ".json", ".html"):
                 stat = p.stat()
-                rel_path = str(p.relative_to(ROOT_DIR))
+                rel_path = "docs/" + str(p.relative_to(docs_dir)).replace("\\", "/")
                 
                 # Classify type
                 if "prds" in rel_path.lower() or "prd" in p.name.lower():
@@ -785,12 +881,12 @@ def get_all_artifacts():
                 })
 
     # 2. Scan mockups/**/*.html
-    if MOCKUPS_DIR.exists():
-        for p in sorted(MOCKUPS_DIR.rglob("*.html")):
+    if mockups_dir.exists():
+        for p in sorted(mockups_dir.rglob("*.html")):
             if p.is_dir() or p.name.startswith("."):
                 continue
             stat = p.stat()
-            rel_path = str(p.relative_to(ROOT_DIR))
+            rel_path = "mockups/" + str(p.relative_to(mockups_dir)).replace("\\", "/")
             artifacts.append({
                 "filename": p.name,
                 "path": rel_path,
@@ -801,8 +897,8 @@ def get_all_artifacts():
                 "is_html": True
             })
 
-    # 3. BACKLOG.md in root
-    backlog_file = ROOT_DIR / "BACKLOG.md"
+    # 3. BACKLOG.md in workspace root
+    backlog_file = ws_dir / "BACKLOG.md"
     if backlog_file.exists():
         stat = backlog_file.stat()
         artifacts.append({
@@ -819,24 +915,33 @@ def get_all_artifacts():
     return artifacts
 
 def is_allowed_artifact_path(target_path: Path) -> bool:
+    ws_res = _active_workspace_dir()
+    docs_res = _active_docs_dir()
+    mockups_res = _active_mockups_dir()
+    backlog_res = (ws_res / "BACKLOG.md").resolve()
     try:
-        root_res = ROOT_DIR.resolve()
         target_res = target_path.resolve()
-        rel = target_res.relative_to(root_res)
+    except OSError:
+        return False
+
+    try:
+        ws_rel = target_res.relative_to(ws_res)
+        if not ws_rel.parts or any(part.startswith(".") for part in ws_rel.parts):
+            return False
     except ValueError:
-        return False
+        pass
 
-    if not rel.parts or any(part.startswith(".") for part in rel.parts):
-        return False
+    if target_res == backlog_res:
+        return True
 
-    docs_res = DOCS_DIR.resolve()
-    mockups_res = MOCKUPS_DIR.resolve()
-    backlog_res = (ROOT_DIR / "BACKLOG.md").resolve()
-    return (
-        target_res == backlog_res
-        or docs_res in target_res.parents
-        or mockups_res in target_res.parents
-    )
+    for allowed_root in (docs_res, mockups_res):
+        try:
+            rel = target_res.relative_to(allowed_root)
+        except ValueError:
+            continue
+        if rel.parts and not any(part.startswith(".") for part in rel.parts):
+            return True
+    return False
 
 
 def save_artifact(data):
@@ -860,10 +965,21 @@ def save_artifact(data):
     if not filepath:
         raise ValueError("Missing 'path' or 'filename' parameter")
 
-    target = (ROOT_DIR / filepath).resolve()
+    ws_dir = _active_workspace_dir()
+    target = (ws_dir / filepath).resolve()
     if not is_allowed_artifact_path(target):
         raise PermissionError("Writing outside docs/, mockups/, or BACKLOG.md is prohibited")
-    rel_str = str(target.relative_to(ROOT_DIR.resolve()))
+    try:
+        rel_str = str(target.relative_to(ws_dir)).replace("\\", "/")
+    except ValueError:
+        docs_res = _active_docs_dir()
+        mockups_res = _active_mockups_dir()
+        if docs_res in target.parents:
+            rel_str = "docs/" + str(target.relative_to(docs_res)).replace("\\", "/")
+        elif mockups_res in target.parents:
+            rel_str = "mockups/" + str(target.relative_to(mockups_res)).replace("\\", "/")
+        else:
+            rel_str = target.name
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
@@ -887,27 +1003,30 @@ def compile_prompt_payload(data):
     stage = data.get("stage", "generate")  # "clarify" or "generate"
     answers = data.get("answers", [])  # list of {question, answer}
 
-    # 1. Read Skill
-    skill_file = ROOT_DIR / "skills" / skill_id / "SKILL.md"
-    skill_body = ""
+    # 1. Read Skill (from read-only PLUGIN_ROOT)
+    skill_body = f"Execute product management skill: {skill_id}"
     skill_name = skill_id
-    if skill_file.exists():
-        skill_text = skill_file.read_text(encoding="utf-8")
-        fm_match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", skill_text, re.DOTALL)
-        if fm_match:
-            skill_body = fm_match.group(2).strip()
-            name_m = re.search(r"^name:\s*(.+)$", fm_match.group(1), re.MULTILINE)
-            if name_m:
-                skill_name = name_m.group(1).strip()
-        else:
-            skill_body = skill_text.strip()
-    else:
-        skill_body = f"Execute product management skill: {skill_id}"
+    if not any(tok in str(skill_id) for tok in ("/", "\\", "..")) and not str(skill_id).startswith("."):
+        skill_file = SKILLS_DIR / skill_id / "SKILL.md"
+        if skill_file.exists():
+            skill_text = skill_file.read_text(encoding="utf-8")
+            fm_match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", skill_text, re.DOTALL)
+            if fm_match:
+                skill_body = fm_match.group(2).strip()
+                name_m = re.search(r"^name:\s*(.+)$", fm_match.group(1), re.MULTILINE)
+                if name_m:
+                    skill_name = name_m.group(1).strip()
+            else:
+                skill_body = skill_text.strip()
 
-    # 2. Read Framework (if specified)
+    # 2. Read Framework (from read-only PLUGIN_ROOT)
     framework_info = ""
-    if framework_id and framework_id not in ("none", "direct"):
-        fw_matches = list((ROOT_DIR / "frameworks").glob(f"*/{framework_id}.md"))
+    if (
+        framework_id
+        and framework_id not in ("none", "direct")
+        and not any(tok in str(framework_id) for tok in ("/", "\\", ".."))
+    ):
+        fw_matches = list(FRAMEWORKS_DIR.glob(f"*/{framework_id}.md"))
         if fw_matches:
             fw_path = fw_matches[0]
             fw_text = fw_path.read_text(encoding="utf-8")
@@ -918,14 +1037,15 @@ def compile_prompt_payload(data):
     tpl_file = resolve_skill_template(skill_id, tier)
     template_rel_path = None
     if tpl_file is not None:
-        template_rel_path = str(tpl_file.relative_to(ROOT_DIR))
+        template_rel_path = str(tpl_file.relative_to(PLUGIN_ROOT)).replace("\\", "/")
         template_info = f"\n\n### 📐 Artifact Tier Template Guidelines (`{tier.upper()}` — `{template_rel_path}`)\n{tpl_file.read_text(encoding='utf-8')}"
 
-    # 4. Hydrate Context Files
+    # 4. Hydrate Context Files (from active WORKSPACE_DIR)
     hydrated_context_blocks = []
     context_summary = []
-    if CONTEXT_DIR.exists():
-        harness_cfg_file = CONTEXT_DIR / "harness-config.yaml"
+    ctx_dir = _active_context_dir()
+    if ctx_dir.exists():
+        harness_cfg_file = ctx_dir / "harness-config.yaml"
         if harness_cfg_file.exists():
             h_text = harness_cfg_file.read_text(encoding="utf-8")
             hydrated_context_blocks.append(f"#### `.context/harness-config.yaml`\n```yaml\n{h_text}\n```")
@@ -933,7 +1053,9 @@ def compile_prompt_payload(data):
         for cf in context_files:
             if cf == "harness-config.yaml":
                 continue
-            cf_path = CONTEXT_DIR / cf
+            if not isinstance(cf, str) or "/" in cf or "\\" in cf or ".." in cf or cf.startswith("."):
+                continue
+            cf_path = ctx_dir / cf
             if cf_path.exists():
                 c_text = cf_path.read_text(encoding="utf-8")
                 hydrated_context_blocks.append(f"#### `.context/{cf}`\n{c_text}")
@@ -1218,7 +1340,7 @@ def execute_ai_call(data):
             cmd.extend(["-p", combined_prompt])
             res = subprocess.run(
                 cmd,
-                cwd=ROOT_DIR,
+                cwd=_active_workspace_dir(),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
@@ -1345,11 +1467,11 @@ def execute_ai_call(data):
         }
 
 def get_git_version():
-    """Extracts published version tag from git, falling back to git describe or v0.1.0."""
+    """Extracts published version tag from git in PLUGIN_ROOT, falling back to git describe or v0.1.0."""
     try:
         res = subprocess.run(
             ["git", "describe", "--tags", "--abbrev=0"],
-            cwd=str(ROOT_DIR),
+            cwd=str(PLUGIN_ROOT),
             capture_output=True,
             text=True,
             check=True
@@ -1362,7 +1484,7 @@ def get_git_version():
     try:
         res = subprocess.run(
             ["git", "describe", "--tags", "--always"],
-            cwd=str(ROOT_DIR),
+            cwd=str(PLUGIN_ROOT),
             capture_output=True,
             text=True,
             check=True
@@ -1440,8 +1562,10 @@ def append_context_entry(data):
         formatted_entry = f"### 💡 Session Entry ({now_str})\n{entry}"
 
     norm_target = f".context/{raw_target}"
+    ctx_dir = _active_context_dir()
+    ws_dir = _active_inbox_workspace_dir()
     inbox_mgr = _get_inbox_manager()
-    gov_cfg = inbox_mgr.load_governance_config(CONTEXT_DIR)
+    gov_cfg = inbox_mgr.load_governance_config(ctx_dir, workspace_dir=ws_dir)
     protected_set = set(gov_cfg.get("protected_files", inbox_mgr.PROTECTED_TARGETS))
 
     if gov_cfg.get("mode", "inbox") == "inbox" and norm_target in protected_set:
@@ -1449,12 +1573,13 @@ def append_context_entry(data):
         if not target_section and raw_target == "decisions.md":
             target_section = "## 📚 Product Decision Records (PDRs)"
         staged = inbox_mgr.stage_patch(
-            CONTEXT_DIR,
+            ctx_dir,
             target=norm_target,
             content=formatted_entry,
             skill=str(data.get("skill") or "ui-quick-append"),
             target_section=target_section,
             summary=str(data.get("summary", "") or ""),
+            workspace_dir=ws_dir,
         )
         return {
             "success": True,
@@ -1464,7 +1589,8 @@ def append_context_entry(data):
             "message": f"Staged patch {staged['patch_id']} in .context/.inbox/ for {norm_target} (awaiting approval).",
         }
 
-    tf = CONTEXT_DIR / raw_target
+    ctx_dir.mkdir(parents=True, exist_ok=True)
+    tf = ctx_dir / raw_target
     new_text = f"\n\n{formatted_entry}\n"
     if tf.exists():
         existing = tf.read_text(encoding="utf-8")
@@ -1589,20 +1715,37 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
         if not parts or any(seg == ".." or seg.startswith(".") for seg in parts):
             return self.send_json({"error": "Access to hidden or parent paths is forbidden"}, status=403)
 
-        target = (ROOT_DIR / clean_rel).resolve()
-        allowed_roots = (
-            UI_STITCH_DIR.resolve(),
-            ASSETS_DIR.resolve(),
-            MOCKUPS_DIR.resolve(),
-            DOCS_DIR.resolve(),
-        )
-        if not any(ar in target.parents for ar in allowed_roots):
+        if parts[:2] == ["ui", "stitch"] and len(parts) > 2:
+            allowed_root = UI_STITCH_DIR.resolve()
+            sub_parts = parts[2:]
+        elif parts[0] == "assets" and len(parts) > 1:
+            allowed_root = ASSETS_DIR.resolve()
+            sub_parts = parts[1:]
+        elif parts[0] == "mockups" and len(parts) > 1:
+            allowed_root = _active_mockups_dir()
+            sub_parts = parts[1:]
+        elif parts[0] == "docs" and len(parts) > 1:
+            allowed_root = _active_docs_dir()
+            sub_parts = parts[1:]
+        else:
+            return self.send_json({"error": "Static path not permitted"}, status=403)
+
+        target = allowed_root.joinpath(*sub_parts).resolve()
+        if allowed_root not in target.parents:
             return self.send_json({"error": "Static path not permitted"}, status=403)
         if not target.is_file():
             return self.send_json({"error": "File not found"}, status=404)
 
-        self.path = "/" + str(target.relative_to(ROOT_DIR.resolve())).replace("\\", "/")
-        return super().do_GET()
+        ctype = self.guess_type(str(target))
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def do_GET(self):
         if not self._is_valid_host():
@@ -1654,9 +1797,11 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/inbox":
             try:
+                ctx_dir = _active_context_dir()
+                ws_dir = _active_inbox_workspace_dir()
                 inbox_mgr = _get_inbox_manager()
-                patches = inbox_mgr.list_patches(CONTEXT_DIR)
-                ctx_status = inbox_mgr.get_context_status(CONTEXT_DIR)
+                patches = inbox_mgr.list_patches(ctx_dir, workspace_dir=ws_dir)
+                ctx_status = inbox_mgr.get_context_status(ctx_dir, workspace_dir=ws_dir)
                 stale_count = sum(1 for p in patches if p.get("stale"))
                 return self.send_json({
                     "count": len(patches),
@@ -1675,7 +1820,7 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             filename = path[len("/api/context/"):].strip()
             if not filename or "/" in filename or "\\" in filename or ".." in filename or filename.startswith("."):
                 return self.send_json({"error": "Invalid filename parameter"}, status=400)
-            target = CONTEXT_DIR / filename
+            target = _active_context_dir() / filename
             if not target.exists():
                 return self.send_json({"error": f"Context file not found: {filename}"}, status=404)
             content = target.read_text(encoding="utf-8")
@@ -1717,7 +1862,10 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             ):
                 return self.send_json({"error": "Access denied: hidden or parent path prohibited"}, status=403)
 
-            candidates = [ROOT_DIR / file_param, DOCS_DIR / file_param, MOCKUPS_DIR / file_param]
+            ws_res = _active_workspace_dir()
+            docs_res = _active_docs_dir()
+            mockups_res = _active_mockups_dir()
+            candidates = [ws_res / file_param, docs_res / file_param, mockups_res / file_param]
             target_path = None
             has_disallowed_match = False
             for cand in candidates:
@@ -1730,14 +1878,23 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
                     has_disallowed_match = True
 
             if target_path is None:
-                if has_disallowed_match or not is_allowed_artifact_path((ROOT_DIR / file_param).resolve()):
+                if has_disallowed_match or not is_allowed_artifact_path((ws_res / file_param).resolve()):
                     return self.send_json({"error": "Access denied: path outside allowed deliverable directories"}, status=403)
                 return self.send_json({"error": f"File not found: {file_param}"}, status=404)
 
             content = target_path.read_text(encoding="utf-8")
+            try:
+                rel_out = str(target_path.relative_to(ws_res)).replace("\\", "/")
+            except ValueError:
+                if docs_res in target_path.parents:
+                    rel_out = "docs/" + str(target_path.relative_to(docs_res)).replace("\\", "/")
+                elif mockups_res in target_path.parents:
+                    rel_out = "mockups/" + str(target_path.relative_to(mockups_res)).replace("\\", "/")
+                else:
+                    rel_out = target_path.name
             return self.send_json({
                 "filename": target_path.name,
-                "path": str(target_path.relative_to(ROOT_DIR.resolve())),
+                "path": rel_out,
                 "content": content,
                 "is_html": target_path.name.endswith(".html")
             })
@@ -1770,7 +1927,7 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
                 "operating_model": cfg.get("operating_model", "scrum"),
                 "favorite_skills": cfg.get("favorite_skills", []),
                 "active_frameworks": cfg.get("active_frameworks", []),
-                "workspace_path": str(ROOT_DIR),
+                "workspace_path": str(_active_workspace_dir()),
                 "detected_clis": env_status["detected_clis"],
                 "active_engine": env_status["active_engine"],
                 "llm_status": env_status["llm"],
@@ -1879,13 +2036,15 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/inbox/apply":
             try:
+                ctx_dir = _active_context_dir()
+                ws_dir = _active_inbox_workspace_dir()
                 inbox_mgr = _get_inbox_manager()
                 patch_id = str(data.get("patch_id") or data.get("patch") or "").strip()
                 force = bool(data.get("force", False))
-                res = inbox_mgr.apply_patch(CONTEXT_DIR, patch_id, force=force)
+                res = inbox_mgr.apply_patch(ctx_dir, patch_id, force=force, workspace_dir=ws_dir)
                 if not res.get("ok"):
                     return self.send_json(res, status=409)
-                remaining = len(inbox_mgr.list_patches(CONTEXT_DIR))
+                remaining = len(inbox_mgr.list_patches(ctx_dir, workspace_dir=ws_dir))
                 return self.send_json({"success": True, **res, "remaining_count": remaining})
             except ValueError as e:
                 return self.send_json({"error": str(e)}, status=400)
@@ -1896,10 +2055,12 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/inbox/discard":
             try:
+                ctx_dir = _active_context_dir()
+                ws_dir = _active_inbox_workspace_dir()
                 inbox_mgr = _get_inbox_manager()
                 patch_id = str(data.get("patch_id") or data.get("patch") or "").strip()
-                res = inbox_mgr.discard_patch(CONTEXT_DIR, patch_id)
-                remaining = len(inbox_mgr.list_patches(CONTEXT_DIR))
+                res = inbox_mgr.discard_patch(ctx_dir, patch_id, workspace_dir=ws_dir)
+                remaining = len(inbox_mgr.list_patches(ctx_dir, workspace_dir=ws_dir))
                 return self.send_json({"success": True, **res, "remaining_count": remaining})
             except ValueError as e:
                 return self.send_json({"error": str(e)}, status=400)
@@ -1922,7 +2083,9 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             filename = path[len("/api/context/"):].strip()
             if not filename or "/" in filename or "\\" in filename or ".." in filename or filename.startswith("."):
                 return self.send_json({"error": "Invalid filename parameter"}, status=400)
-            target = CONTEXT_DIR / filename
+            ctx_dir = _active_context_dir()
+            ctx_dir.mkdir(parents=True, exist_ok=True)
+            target = ctx_dir / filename
             new_content = data.get("content", "")
             target.write_text(new_content, encoding="utf-8")
             lines = len(new_content.splitlines())
@@ -1953,6 +2116,8 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             try:
                 result = save_skill_content(data)
                 return self.send_json(result)
+            except PermissionError as e:
+                return self.send_json({"error": str(e), "success": False}, status=403)
             except ValueError as e:
                 return self.send_json({"error": str(e), "success": False}, status=400)
             except FileNotFoundError as e:
@@ -1987,25 +2152,28 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
 
             safe_name = re.sub(r"[^\w\-_]", "_", feature_name.lower().replace(" ", "_"))
             filename = f"{safe_name}_{skill.replace('-', '_')}.md"
-            output_file = DOCS_DIR / filename
-            DOCS_DIR.mkdir(parents=True, exist_ok=True)
+            docs_dir = _active_docs_dir()
+            output_file = docs_dir / filename
+            docs_dir.mkdir(parents=True, exist_ok=True)
             output_file.write_text(content, encoding="utf-8")
 
             return self.send_json({
                 "success": True,
                 "filename": filename,
-                "path": str(output_file.relative_to(ROOT_DIR)),
+                "path": f"docs/{filename}",
                 "content": content,
                 "message": f"Successfully generated deliverable '{filename}' and written to disk!"
             })
 
         return self.send_json({"error": "Endpoint not found"}, status=404)
 
-def run_server(host="127.0.0.1", port=3000, open_browser=False, allow_unsafe_cli_exec=False):
+def run_server(host="127.0.0.1", port=3000, open_browser=False, allow_unsafe_cli_exec=False, workspace_dir=None):
     global CURRENT_HOST, CURRENT_PORT, ALLOW_UNSAFE_CLI_EXEC
     CURRENT_HOST = host
     ALLOW_UNSAFE_CLI_EXEC = bool(allow_unsafe_cli_exec)
-    os.chdir(ROOT_DIR)
+    ws_dir = configure_workspace(workspace_dir)
+    ws_dir.mkdir(parents=True, exist_ok=True)
+    os.chdir(ws_dir)
     server_address = (host, port)
     try:
         httpd = HTTPServer(server_address, PMCommandCenterApiHandler)
@@ -2033,6 +2201,8 @@ def run_server(host="127.0.0.1", port=3000, open_browser=False, allow_unsafe_cli
     print(f"🚀 AI PM Sidekick — PM Command Center UI & REST API")
     print(f"=======================================================")
     print(f"  • Interface:      Google Stitch Atelier Workspace")
+    print(f"  • Plugin Root:    {PLUGIN_ROOT}")
+    print(f"  • Workspace:      {ws_dir}")
     print(f"  • Local URL:      {url}")
     print(f"  • REST API:       {url}/api/skills | {url}/api/artifacts")
     print(f"  • Security:       Same-Origin + Per-Boot CSRF Token Active")
@@ -2051,6 +2221,7 @@ def run_server(host="127.0.0.1", port=3000, open_browser=False, allow_unsafe_cli
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Launch AI PM Sidekick Web GUI & Backend Server")
+    add_workspace_arg(parser)
     parser.add_argument("--host", default="127.0.0.1", help="Host address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=3000, help="Port to listen on (default: 3000)")
     parser.add_argument("--open", action="store_true", help="Automatically open browser")
@@ -2063,4 +2234,5 @@ if __name__ == "__main__":
         port=args.port,
         open_browser=args.open,
         allow_unsafe_cli_exec=args.allow_unsafe_cli_exec,
+        workspace_dir=args.workspace,
     )

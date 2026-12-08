@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -49,6 +50,56 @@ def _snapshot_tree_bytes(root: pathlib.Path) -> dict[str, bytes]:
         for p in sorted(root.rglob("*"))
         if p.is_file()
     }
+
+
+class _MockSocket:
+    def __init__(self, raw_request: bytes):
+        self._rfile = io.BytesIO(raw_request)
+        self._wfile = io.BytesIO()
+
+    def makefile(self, mode: str, *args, **kwargs):
+        if "r" in mode:
+            return self._rfile
+        return self._wfile
+
+    def sendall(self, data: bytes):
+        self._wfile.write(data)
+
+    def close(self):
+        pass
+
+
+def _dispatch_ui_http(ui_mod, method: str, path: str, headers: dict | None = None, body: dict | None = None):
+    hdrs = {"Host": f"127.0.0.1:{ui_mod.CURRENT_PORT}"}
+    if headers:
+        hdrs.update(headers)
+
+    body_bytes = b""
+    if body is not None:
+        body_bytes = json.dumps(body).encode("utf-8")
+        hdrs.setdefault("Content-Type", "application/json")
+        hdrs["Content-Length"] = str(len(body_bytes))
+
+    req_lines = [f"{method} {path} HTTP/1.1"]
+    for k, v in hdrs.items():
+        if v is not None:
+            req_lines.append(f"{k}: {v}")
+    raw_req = ("\r\n".join(req_lines) + "\r\n\r\n").encode("utf-8") + body_bytes
+
+    sock = _MockSocket(raw_req)
+    server_stub = mock.MagicMock()
+    ui_mod.PMCommandCenterApiHandler(sock, ("127.0.0.1", 54321), server_stub)
+
+    raw_resp = sock._wfile.getvalue()
+    head_bytes, _, resp_body = raw_resp.partition(b"\r\n\r\n")
+    head_lines = head_bytes.decode("iso-8859-1").split("\r\n")
+    status_code = int(head_lines[0].split(" ")[1])
+    resp_headers = {}
+    for hl in head_lines[1:]:
+        if ":" in hl:
+            hk, hv = hl.split(":", 1)
+            resp_headers[hk.strip().lower()] = hv.strip()
+    return status_code, resp_headers, resp_body
 
 
 def _git_status(repo_root: pathlib.Path, *extra_paths: str) -> str:
@@ -553,6 +604,198 @@ class TestExternalWorkspaceIsolation(unittest.TestCase):
             self.assertIn("Linear", check_after.stdout)
             self.assertIn("All credentials configured", check_after.stdout)
 
+        self.assertEqual(_git_status(PLUGIN_ROOT), status_before)
+
+    def test_external_workspace_launch_ui_isolation_and_security_controls(self):
+        status_before = _git_status(PLUGIN_ROOT)
+        plugin_ctx_before = _snapshot_tree_bytes(PLUGIN_ROOT / ".context")
+        ui_mod = _load_script_module("launch_ui_ext", "scripts/launch-ui.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws_dir = pathlib.Path(tmp).resolve()
+            self.assertFalse(ws_dir.is_relative_to(PLUGIN_ROOT))
+            env_clean = {k: v for k, v in os.environ.items() if k != "PM_SIDEKICK_WORKSPACE"}
+
+            # 1. Initialize external workspace and seed workspace-unique context & .env secret
+            init_proc = subprocess.run(
+                [sys.executable, str(PLUGIN_ROOT / "scripts" / "init-workspace.py"), "--workspace", str(ws_dir), "--no-gui"],
+                cwd=str(PLUGIN_ROOT),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(init_proc.returncode, 0, init_proc.stdout + init_proc.stderr)
+
+            product_md = ws_dir / ".context" / "product.md"
+            product_md.write_text(
+                product_md.read_text(encoding="utf-8") + "\n\nEXT_WS_PRODUCT_MARKER_8A3\n",
+                encoding="utf-8",
+            )
+            (ws_dir / ".env").write_text("LINEAR_API_KEY=lin_api_ui_ext_secret_123\n", encoding="utf-8")
+
+            ui_mod.configure_workspace(ws_dir)
+            self.assertEqual(ui_mod.PLUGIN_ROOT, PLUGIN_ROOT)
+            self.assertEqual(ui_mod.WORKSPACE_DIR, ws_dir)
+            auth = {"X-Sidekick-Token": ui_mod.SESSION_TOKEN}
+
+            # 2. UI HTML and /api/manifest serve from PLUGIN_ROOT (even though ws_dir has no ui/ or dist/)
+            self.assertFalse((ws_dir / "ui").exists())
+            self.assertFalse((ws_dir / "dist").exists())
+
+            st_html, _, raw_html = _dispatch_ui_http(ui_mod, "GET", "/")
+            self.assertEqual(st_html, 200)
+            self.assertIn(ui_mod.SESSION_TOKEN, raw_html.decode("utf-8"))
+
+            st_man_noauth, _, _ = _dispatch_ui_http(ui_mod, "GET", "/api/manifest")
+            self.assertEqual(st_man_noauth, 403)
+
+            st_man, _, raw_man = _dispatch_ui_http(ui_mod, "GET", "/api/manifest", headers=auth)
+            self.assertEqual(st_man, 200)
+            manifest = json.loads(raw_man.decode("utf-8"))
+            self.assertEqual(len(manifest["skills"]), 26)
+
+            # 3. Settings & context APIs read/write strictly inside WORKSPACE_DIR
+            st_set, _, raw_set = _dispatch_ui_http(ui_mod, "GET", "/api/user-settings", headers=auth)
+            self.assertEqual(st_set, 200)
+            settings_data = json.loads(raw_set.decode("utf-8"))
+            self.assertEqual(pathlib.Path(settings_data["workspace_path"]).resolve(), ws_dir)
+            self.assertTrue(settings_data["has_linear_token"])
+
+            st_save_set, _, _ = _dispatch_ui_http(
+                ui_mod,
+                "POST",
+                "/api/user-settings",
+                headers=auth,
+                body={"user_name": "External PM", "default_tier": "enterprise"},
+            )
+            self.assertEqual(st_save_set, 200)
+            env_after = (ws_dir / ".env").read_text(encoding="utf-8")
+            self.assertIn("USER_NAME=External PM", env_after)
+            self.assertIn("LINEAR_API_KEY=lin_api_ui_ext_secret_123", env_after)
+            cfg_after = (ws_dir / ".context" / "harness-config.yaml").read_text(encoding="utf-8")
+            self.assertIn("default_tier: enterprise", cfg_after)
+            self.assertIn("memory_governance:", cfg_after)
+
+            st_ctx_f, _, raw_ctx_f = _dispatch_ui_http(ui_mod, "GET", "/api/context/product.md", headers=auth)
+            self.assertEqual(st_ctx_f, 200)
+            self.assertIn("EXT_WS_PRODUCT_MARKER_8A3", json.loads(raw_ctx_f.decode("utf-8"))["content"])
+
+            st_comp, _, raw_comp = _dispatch_ui_http(
+                ui_mod,
+                "POST",
+                "/api/compile-prompt",
+                headers=auth,
+                body={"skill_id": "create-prd", "tier": "standard", "user_input": "External UI test", "stage": "generate"},
+            )
+            self.assertEqual(st_comp, 200)
+            comp_data = json.loads(raw_comp.decode("utf-8"))
+            self.assertEqual(comp_data["template_path"], "templates/prd/standard.md")
+            self.assertIn("EXT_WS_PRODUCT_MARKER_8A3", comp_data["user_prompt"])
+
+            # 4. Inbox REST routes stage, list, apply, and discard strictly in ws_dir/.context/.inbox
+            st_app, _, raw_app = _dispatch_ui_http(
+                ui_mod,
+                "POST",
+                "/api/context-append",
+                headers=auth,
+                body={
+                    "target_file": "decisions.md",
+                    "entry": "### PDR-803: External Web UI Inbox\n- **Decision Taken**: Route UI patches to workspace inbox.",
+                },
+            )
+            self.assertEqual(st_app, 200)
+            app_data = json.loads(raw_app.decode("utf-8"))
+            self.assertTrue(app_data["staged"])
+            patch_id = app_data["patch_id"]
+
+            st_in, _, raw_in = _dispatch_ui_http(ui_mod, "GET", "/api/inbox", headers=auth)
+            self.assertEqual(st_in, 200)
+            in_data = json.loads(raw_in.decode("utf-8"))
+            self.assertEqual(in_data["count"], 1)
+            self.assertEqual(in_data["patches"][0]["patch_id"], patch_id)
+            self.assertTrue(pathlib.Path(in_data["patches"][0]["path"]).resolve().is_relative_to(ws_dir / ".context" / ".inbox"))
+
+            st_apply, _, raw_apply = _dispatch_ui_http(
+                ui_mod, "POST", "/api/inbox/apply", headers=auth, body={"patch_id": patch_id}
+            )
+            self.assertEqual(st_apply, 200)
+            self.assertEqual(json.loads(raw_apply.decode("utf-8"))["remaining_count"], 0)
+            self.assertIn("PDR-803: External Web UI Inbox", (ws_dir / ".context" / "decisions.md").read_text(encoding="utf-8"))
+
+            st_app2, _, raw_app2 = _dispatch_ui_http(
+                ui_mod,
+                "POST",
+                "/api/context-append",
+                headers=auth,
+                body={"target_file": "strategy-and-constraints.md", "entry": "Keep UI writes strictly scoped to workspace."},
+            )
+            self.assertEqual(st_app2, 200)
+            patch_id2 = json.loads(raw_app2.decode("utf-8"))["patch_id"]
+
+            st_disc, _, raw_disc = _dispatch_ui_http(
+                ui_mod, "POST", "/api/inbox/discard", headers=auth, body={"patch_id": patch_id2}
+            )
+            self.assertEqual(st_disc, 200)
+            self.assertEqual(json.loads(raw_disc.decode("utf-8"))["remaining_count"], 0)
+
+            # 5. Deliverable writes & reads stay inside ws_dir/docs/
+            st_art_save, _, raw_art_save = _dispatch_ui_http(
+                ui_mod,
+                "POST",
+                "/api/artifacts",
+                headers=auth,
+                body={"filename": "external-spec.md", "content": "# External Spec\nSaved in workspace."},
+            )
+            self.assertEqual(st_art_save, 200)
+            self.assertEqual(json.loads(raw_art_save.decode("utf-8"))["path"], "docs/external-spec.md")
+            self.assertTrue((ws_dir / "docs" / "external-spec.md").is_file())
+
+            st_art_get, _, raw_art_get = _dispatch_ui_http(
+                ui_mod, "GET", "/api/artifact-content?file=docs/external-spec.md", headers=auth
+            )
+            self.assertEqual(st_art_get, 200)
+            self.assertIn("Saved in workspace.", json.loads(raw_art_get.decode("utf-8"))["content"])
+
+            # 6. IMP-01 security controls remain strictly enforced when WORKSPACE_DIR != PLUGIN_ROOT
+            for blocked_get in ("/.env", "/.context/product.md", "/../.env", "/docs/../.env", "/mcp.json"):
+                st_b, _, _ = _dispatch_ui_http(ui_mod, "GET", blocked_get)
+                self.assertEqual(st_b, 403, f"Expected 403 for GET {blocked_get}")
+
+            for blocked_art in (".env", "../.env", ".context/product.md", "mcp.json"):
+                st_ba, _, _ = _dispatch_ui_http(ui_mod, "GET", f"/api/artifact-content?file={blocked_art}", headers=auth)
+                self.assertEqual(st_ba, 403, f"Expected 403 for artifact-content?file={blocked_art}")
+
+            for bad_write in ("../evil.md", ".env"):
+                st_bw, _, _ = _dispatch_ui_http(
+                    ui_mod, "POST", "/api/artifacts", headers=auth, body={"path": bad_write, "content": "nope"}
+                )
+                self.assertEqual(st_bw, 403, f"Expected 403 for POST /api/artifacts {bad_write}")
+
+            st_ro_skill, _, _ = _dispatch_ui_http(
+                ui_mod, "POST", "/api/skill-content", headers=auth, body={"skill": "create-prd", "content": "tamper"}
+            )
+            self.assertEqual(st_ro_skill, 403)
+
+            st_miss_static, _, _ = _dispatch_ui_http(ui_mod, "GET", "/docs/missing-from-workspace.md")
+            self.assertEqual(st_miss_static, 404)
+
+            st_miss_art, _, _ = _dispatch_ui_http(
+                ui_mod, "GET", "/api/artifact-content?file=docs/missing-from-workspace.md", headers=auth
+            )
+            self.assertEqual(st_miss_art, 404)
+
+            # 7. Smoke-test scripts/gui-run wrapper from external workspace cwd
+            gui_help = subprocess.run(
+                [str(PLUGIN_ROOT / "scripts" / "gui-run"), "--help"],
+                cwd=str(ws_dir),
+                env=env_clean,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(gui_help.returncode, 0, gui_help.stdout + gui_help.stderr)
+            self.assertIn("--workspace", gui_help.stdout)
+
+        self.assertEqual(_snapshot_tree_bytes(PLUGIN_ROOT / ".context"), plugin_ctx_before)
         self.assertEqual(_git_status(PLUGIN_ROOT), status_before)
 
 
