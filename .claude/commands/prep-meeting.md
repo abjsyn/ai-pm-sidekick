@@ -35,7 +35,7 @@ Synthesize into this compact 1-page format:
 
 ### Stage 4: Knowledge Compounding & `.inbox/` Governance
 1. Save brief to `docs/meetings/defense_brief_[meeting_name].md`.
-2. **Protected Write-Back:** Post-meeting, stage agreed trade-offs and outcomes in `.context/.inbox/` for [`.context/decisions.md`](../../.context/decisions.md).
+2. **Protected Write-Back:** Post-meeting, stage agreed trade-offs and outcomes for [`.context/decisions.md`](../../.context/decisions.md) via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill prep-meeting`.
 
 ## 🔄 Suggested Next Skills
 - `create-stakeholder-update` (send post-meeting digest) · `refine-user-stories` (adjust sprint scope)

@@ -63,8 +63,8 @@ Capture newly established UI components and user interaction workflows back into
 1. **Propose Write-Back Updates**:
    - Summarize interactive component states, form validation workflows, or modal flows established in the prototype.
 2. **Prompt for Permission**:
-   - *"Would you like me to update `.context/architecture.md` with these newly established UI interaction components and record the mockup in `.context/decisions.md`?"*
-3. **Persist on Approval**: Update the targeted `.context/` files upon user confirmation.
+   - *"Would you like me to update `.context/architecture.md` with these newly established UI interaction components and stage a decision record in `.context/.inbox/` for `.context/decisions.md`?"*
+3. **Persist on Approval**: Update `.context/architecture.md` directly upon confirmation, and NEVER overwrite protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) directly—stage patches via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill create-mockup` for `/compact-context` review.
 
 ---
 

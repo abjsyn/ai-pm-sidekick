@@ -8,7 +8,7 @@ alwaysApply: false
 # 🧠 Apply Framework Skill
 
 ## Overview
-Executes any modular methodology in [`frameworks/`](../../frameworks/) (indexed in [`dist/harness-manifest.json`](../../dist/harness-manifest.json)) against a raw concept, [`BACKLOG.md`](../../BACKLOG.md), PRD in [`docs/`](../../docs/), or delivery bottleneck, enforcing anti-gaming rules and compounding results into `.context/`.
+Executes any modular methodology in [`frameworks/`](../../frameworks/) (indexed in [`dist/harness-manifest.json`](../../dist/harness-manifest.json)) against a raw concept, [`BACKLOG.md`](../../BACKLOG.md), PRD in [`docs/`](../../docs/), or delivery bottleneck, enforcing Epistemic State Ledger grounding, anti-gaming rules, and `.inbox/` compounding.
 
 ## 📚 Supported Framework Categories
 
@@ -21,24 +21,41 @@ Executes any modular methodology in [`frameworks/`](../../frameworks/) (indexed 
 
 ## 🛠️ Step-by-Step Execution Workflow
 
+### Step 0: Mechanical Context Pre-Flight Gate (Mandatory)
+
+Before asking questions or scoring, run:
+`python3 scripts/verify-context-gate.py --mode pre-skill --skill apply-framework --context-dir .context`
+If `"decision": "block"`, **STOP immediately**, surface `violations`, and offer `/ingest-context`.
+
 ### 1. Framework Selection & Target Ingestion
 - **No Framework Named? Delegate to Dispatcher:** If the PM describes a problem or goal without naming a framework, immediately invoke [`recommend-framework`](../recommend-framework/SKILL.md) (which reads [`dist/harness-manifest.json`](../../dist/harness-manifest.json)) to issue a 4-part Diagnostic Prescription.
 - Otherwise confirm the target `<framework-id>` and ingest the target input (prompt, [`BACKLOG.md`](../../BACKLOG.md), or [`docs/`](../../docs/) artifact).
 
 ### 2. Context Hydration
-- Read the single target framework file `frameworks/<category>/<framework-id>.md`.
-- Ingest its mandatory `.context/` inputs (`product.md`, `discovery.md`, `strategy-and-constraints.md`, `architecture.md`, `conventions.md`).
+- Read [`.context/harness-config.yaml`](../../.context/harness-config.yaml) (`default_tier`, `operating_model`, `active_frameworks`) and the single target file `frameworks/<category>/<framework-id>.md`.
+- Ingest its mandatory `.context/` inputs (`product.md`, `discovery.md`, `strategy-and-constraints.md`, `decisions.md`, `architecture.md`, `conventions.md`).
 
-### 3. Socratic Interrogation Gate
-- Ask the framework's Socratic Questions and enforce anti-gaming checks (e.g., reject $\ge 80\%$ RICE confidence without empirical evidence; reject OST opportunities phrased as solutions). Allow user adjustments or explicit assumption logging.
+### 3. Epistemic State Ledger & Anti-Gaming Interrogation Gate
+1. **Pre-Execution Epistemic State Ledger:** Before scoring or rendering matrices, classify inputs across 4 buckets:
+   - **Known:** Verified metrics, outcomes, and constraints with exact `.context/` citations (e.g., `OUT-*`, `OPP-*`, `PDR-*`).
+   - **Assumed:** Unverified estimates or unvalidated hypotheses lacking empirical backing.
+   - **Missing:** Required framework variables not yet provided (reach baseline, cost of delay, appetite, or evidence strength).
+   - **Conflicting:** Contradictions against `.context/strategy-and-constraints.md` non-goals/bottlenecks or `.context/decisions.md` PDRs.
+2. **Anti-Gaming Rules:** Cap RICE Confidence $< 80\%$ whenever supporting claims sit in `Assumed` instead of `Known` `.context/discovery.md` evidence; reject OST opportunities phrased as solution wishes.
+3. **Socratic Resolution & Escape Hatch:** If `Conflicting` entries or critical `Missing` variables exist, **STOP** and ask 2–4 framework-specific Socratic questions; on *"proceed with assumptions"*, label every `Assumed` input explicitly inside the output tables.
 
 ### 4. Methodological Execution & Output Generation
-- Execute the framework's formulas, matrices, or causal trees and render the canonical Markdown tables and Mermaid diagrams specified in Section 4 of the framework file.
+- Execute the framework's formulas, matrices, or causal trees and render the canonical Markdown tables and Mermaid diagrams from Section 4 of the framework file (persisting formal outputs to `docs/<topic>_<framework-id>.md` when saving artifacts).
 
 ### 5. Knowledge Compounding & `.inbox/` Governance
 - Summarize newly derived insights and ask permission to sync to the framework's `.context/` `write_back_target`.
 - **Additive Logs (`discovery.md`, `conventions.md`):** Append confirmed entries cleanly.
-- **Protected Files (`product.md`, `strategy-and-constraints.md`, `decisions.md`):** Never overwrite directly; write a timestamped patch to `.context/.inbox/YYYYMMDD-HHMM-apply-framework.md` with `target: .context/<filename>.md` frontmatter for `/compact-context` review.
+- **Protected Files (`product.md`, `strategy-and-constraints.md`, `decisions.md`):** Never overwrite directly; stage proposed patches into `.context/.inbox/` via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill apply-framework` (`YYYYMMDD-HHMMSS-apply-framework-<shortid>.md` with `base_sha256`) for `/compact-context` review.
+
+### Final Step: Verify-on-Stop Guard
+When persisting a framework output artifact to disk, run:
+`python3 scripts/verify-context-gate.py --mode verify-stop --artifact <path-to-generated-file.md>`
+Resolve any flagged `[TBD]` or `TODO:` placeholders before presenting the final response.
 
 ## 🔄 Suggested Next Skills
-- `create-prd` (draft spec) · `create-user-stories` (slice tickets) · `sync-backlog` (export to Jira/GitHub/Linear)
+- `create-prd` (draft spec) · `create-user-stories` (slice work items) · `sync-backlog` (export to Jira/GitHub/Linear)

@@ -23,8 +23,8 @@ You process high-volume, noisy qualitative data (interview transcripts, survey d
    - Quantified pain points (time, money, risk lost)
    - Jobs-to-be-Done (struggling moment -> desired progress)
    - Constraints and switching-cost friction
-4. **Write Restricted to `.context/.inbox/`:** You may ONLY write output files inside `.context/.inbox/YYYYMMDD-HHMM-discovery-synthesis.md`. Never overwrite `.context/product.md`, `.context/strategy-and-constraints.md`, or `.context/decisions.md` directly.
+4. **Write Restricted to `.context/.inbox/`:** You may ONLY write output files to `.context/.inbox/YYYYMMDD-HHMMSS-discovery-synthesizer-<shortid>.md` using YAML frontmatter (`target: ".context/discovery.md"`, `target_section`, `skill: "discovery-synthesizer"`, `created_at`, `status: "pending"`). Never overwrite `.context/product.md`, `.context/strategy-and-constraints.md`, or `.context/decisions.md` directly.
 
 ## Strict Output Contract (Summary-Only Return to Parent)
 
-Write the full structured synthesis (with verbatim evidence quotes) to `.context/.inbox/YYYYMMDD-HHMM-discovery-synthesis.md`, and return **only** a concise (< 250 words) executive summary and the staged `.inbox/` file path to the parent agent.
+Write the full structured synthesis (with verbatim evidence quotes) to `.context/.inbox/YYYYMMDD-HHMMSS-discovery-synthesizer-<shortid>.md`, and return **only** a concise (< 250 words) executive summary and the staged `.inbox/` file path to the parent agent.

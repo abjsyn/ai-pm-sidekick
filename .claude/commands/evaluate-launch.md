@@ -1,11 +1,11 @@
 # Command: /evaluate-launch
 
-Evaluates post-launch performance data against the PRD's original success metrics, logs whether the bet succeeded/failed/iterated, and writes lessons learned back to .context/decisions.md.
+Evaluates post-launch performance data against the PRD's original success metrics, logs whether the bet succeeded/failed/iterated, and stages lessons learned via .context/.inbox/ for .context/decisions.md.
 
 # 📊 Post-Launch Impact Retrospective Skill
 
 ## Overview & Horizons
-Benchmarks observed post-launch telemetry against the original pre-build PRD / `define-metrics-and-experiment` targets (never shifting goalposts), separating **Problem Failure** vs. **Execution Failure** and logging permanent institutional learnings for [`.context/decisions.md`](../../.context/decisions.md).
+Benchmarks observed post-launch telemetry against the original pre-build PRD / `define-metrics-and-experiment` targets (never shifting goalposts), separating **Problem Failure** vs. **Execution Failure** and staging permanent institutional learnings via `.context/.inbox/` for [`.context/decisions.md`](../../.context/decisions.md).
 - **Day-14 Canary Check (`day-14`):** Early adoption velocity, error rates, support tickets, and drop-offs.
 - **Day-60 OKR Impact (`day-60`):** Sustained retention, North Star lift, unit economics, and expansion.
 
@@ -27,12 +27,12 @@ Generate the retrospective using this structure:
 ## 🔍 Root-Cause Attribution & Surprises
 - **Outperformed / Missed:** [Observed behavior + Problem vs. Execution Failure diagnosis]
 ## 🧠 Institutional Lessons (PDR Candidate) & Follow-Up Actions
-- [ ] [Permanent learning for `.context/decisions.md` + next backlog/roadmap actions]
+- [ ] [Permanent learning staged in `.context/.inbox/` for `.context/decisions.md` + next backlog/roadmap actions]
 ```
 
 ### Stage 4: Knowledge Compounding & `.inbox/` Governance
 1. Save retrospective to `docs/retrospectives/retro_[feature]_[date].md`.
-2. **Protected Write-Back:** Stage the new Product Decision Record (PDR) for [`.context/decisions.md`](../../.context/decisions.md) and updated metric baselines for [`.context/product.md`](../../.context/product.md) in `.context/.inbox/` for `/compact-context` review.
+2. **Protected Write-Back:** Stage the new Product Decision Record (PDR) for [`.context/decisions.md`](../../.context/decisions.md) and updated metric baselines for [`.context/product.md`](../../.context/product.md) via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill evaluate-launch` for `/compact-context` review.
 
 ## 🔄 Suggested Next Skills
 - `create-stakeholder-update` (broadcast results) · `refine-user-stories` (follow-up iterations) · `create-roadmap` (adjust bets)

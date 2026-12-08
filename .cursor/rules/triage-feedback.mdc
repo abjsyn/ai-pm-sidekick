@@ -36,7 +36,7 @@ Match extracted struggles to existing `OUT-*` / `OPP-*` IDs before proposing new
 
 ### Stage 4: Knowledge Compounding & `.inbox/` Governance
 1. Save report to `docs/discovery/triage_[source]_[date].md`.
-2. On user confirmation, append verified quotes and updated evidence counts to [`.context/discovery.md`](../../.context/discovery.md). Stage any proposed updates to `product.md`, `strategy-and-constraints.md`, or `decisions.md` in `.context/.inbox/`.
+2. On user confirmation, append verified quotes and updated evidence counts to [`.context/discovery.md`](../../.context/discovery.md). Stage any proposed updates to `product.md`, `strategy-and-constraints.md`, or `decisions.md` via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill triage-feedback` into `.context/.inbox/`.
 
 ## 🔄 Suggested Next Skills
 - `prepare-user-interview` (deep-dive calls) · [`opportunity-scoring.md`](../../frameworks/prioritization/opportunity-scoring.md) · `create-prd`

@@ -491,6 +491,7 @@ def copy_runtime_adapters(target_dir: Path, adapter_target: str = "all", force: 
 
     base_assets = [
         ("scripts/verify-context-gate.py", "scripts/verify-context-gate.py"),
+        ("scripts/manage-inbox.py", "scripts/manage-inbox.py"),
         ("dist/harness-manifest.json", "dist/harness-manifest.json"),
         ("frameworks", "frameworks"),
         ("templates", "templates"),
@@ -579,10 +580,16 @@ def initialize_workspace(
     if not inbox_readme.exists() and not dry_run:
         inbox_readme_text = (
             "# Context Memory Inbox (`.context/.inbox/`)\n\n"
-            "Proposed changes to protected context files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) are staged here as Markdown patch files (`YYYYMMDD-HHMMSS-<skill-name>.md`).\n\n"
+            "Proposed changes to protected context files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) are staged here as Markdown patch files (`YYYYMMDD-HHMMSS-<skill>-<shortid>.md`) with frontmatter (`target`, `target_section`, `base_sha256`, `skill`, `created_at`, `status`).\n\n"
+            "## Deterministic CLI (`scripts/manage-inbox.py`)\n\n"
+            "- `python3 scripts/manage-inbox.py list`\n"
+            "- `python3 scripts/manage-inbox.py stage --target .context/<file>.md --skill <skill-id>`\n"
+            "- `python3 scripts/manage-inbox.py apply <patch-id>`\n"
+            "- `python3 scripts/manage-inbox.py discard <patch-id>`\n"
+            "- `python3 scripts/manage-inbox.py status`\n\n"
             "## How to Review\n\n"
-            "1. **Via UI:** Open `pm-command-center.html` and review pending patches in the Context Inbox panel.\n\n"
-            "2. **Via CLI / Agent:** Run `/compact-context --apply-inbox` or merge approved sections into the target `.context/*.md` file and delete the staged `.inbox/` file.\n"
+            "1. **Via UI:** Open `pm-command-center.html` and click **Approve & Merge** or **Discard** in the Context Inbox panel.\n\n"
+            "2. **Via CLI / Agent:** Run `/compact-context --apply-inbox` or invoke `python3 scripts/manage-inbox.py` directly after PM confirmation.\n"
         )
         inbox_readme.write_text(inbox_readme_text, encoding="utf-8")
         actions_taken.append(f"Created {inbox_readme.relative_to(target_dir)}")

@@ -605,29 +605,36 @@
               </div>
 
               <!-- Context Inbox & Memory Health Card -->
-              <div class="mt-4 p-4 rounded-xl bg-[#1f2025] border border-[#2a2b30] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-                    <span class="material-symbols-outlined text-[18px]">inbox</span>
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <h3 class="font-headline text-sm text-zinc-100 font-semibold">Context Inbox &amp; Memory Health</h3>
-                      <span id="context-inbox-count" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono text-[10px] border border-amber-500/20">0 pending patches</span>
+              <div class="mt-4 p-4 rounded-xl bg-[#1f2025] border border-[#2a2b30] space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                      <span class="material-symbols-outlined text-[18px]">inbox</span>
                     </div>
-                    <p class="text-xs text-zinc-400 mt-0.5">Human-gated staging in <code class="font-mono text-amber-400">.context/.inbox/</code> and anchored incremental compaction (&le; 4,000 tokens/file).</p>
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <h3 class="font-headline text-sm text-zinc-100 font-semibold">Context Inbox &amp; Memory Health</h3>
+                        <span id="context-inbox-count" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono text-[10px] border border-amber-500/20">0 pending patches</span>
+                      </div>
+                      <p class="text-xs text-zinc-400 mt-0.5">Human-gated staging in <code class="font-mono text-amber-400">.context/.inbox/</code> and schema-preserving compaction (&le; 4,000 tokens/file).</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="loadContextInbox()" class="px-2.5 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-300 text-xs font-medium flex items-center gap-1 transition-colors border border-[#3b3d45]" title="Refresh Context Inbox">
+                      <span class="material-symbols-outlined text-[15px]">refresh</span>
+                      <span>Refresh Inbox</span>
+                    </button>
+                    <button onclick="copyPromptToClipboard('/compact-context --apply-inbox')" class="px-3 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#3b3d45]" title="Copy /compact-context --apply-inbox to clipboard">
+                      <span class="material-symbols-outlined text-[15px] text-amber-400">fact_check</span>
+                      <span>Review via Agent (<code class="font-mono text-amber-400">/compact-context --apply-inbox</code>)</span>
+                    </button>
+                    <button onclick="copyPromptToClipboard('/compact-context --compact')" class="px-3 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#3b3d45]" title="Copy /compact-context --compact to clipboard">
+                      <span class="material-symbols-outlined text-[15px] text-emerald-400">compress</span>
+                      <span>Compact Context (<code class="font-mono text-emerald-400">/compact-context --compact</code>)</span>
+                    </button>
                   </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button onclick="copyPromptToClipboard('/compact-context --apply-inbox')" class="px-3 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#3b3d45]" title="Copy /compact-context --apply-inbox to clipboard">
-                    <span class="material-symbols-outlined text-[15px] text-amber-400">fact_check</span>
-                    <span>Review Inbox (<code class="font-mono text-amber-400">/compact-context --apply-inbox</code>)</span>
-                  </button>
-                  <button onclick="copyPromptToClipboard('/compact-context --compact')" class="px-3 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#3b3d45]" title="Copy /compact-context --compact to clipboard">
-                    <span class="material-symbols-outlined text-[15px] text-emerald-400">compress</span>
-                    <span>Compact Context (<code class="font-mono text-emerald-400">/compact-context --compact</code>)</span>
-                  </button>
-                </div>
+                <div id="context-inbox-list" class="hidden pt-3 border-t border-[#2a2b30] space-y-2"></div>
               </div>
             </section>
 
@@ -1018,9 +1025,12 @@
                       <div class="flex items-center gap-2">
                         <span class="text-[11px] font-mono text-zinc-500">Route to:</span>
                         <select id="writeback-target-file" class="py-0.5 px-2 rounded bg-[#1f2025] border border-[#2a2b30] text-zinc-200 text-[11px] font-mono focus:outline-none focus:border-purple-400">
-                          <option value="decisions.md">.context/decisions.md</option>
-                          <option value="discovery.md">.context/discovery.md</option>
-                          <option value="strategy-and-constraints.md">.context/strategy-and-constraints.md</option>
+                          <option value="decisions.md">.context/decisions.md (Stages to .inbox/)</option>
+                          <option value="strategy-and-constraints.md">.context/strategy-and-constraints.md (Stages to .inbox/)</option>
+                          <option value="product.md">.context/product.md (Stages to .inbox/)</option>
+                          <option value="discovery.md">.context/discovery.md (Direct Append)</option>
+                          <option value="architecture.md">.context/architecture.md (Direct Append)</option>
+                          <option value="conventions.md">.context/conventions.md (Direct Append)</option>
                         </select>
                       </div>
                     </div>
@@ -1126,6 +1136,30 @@
                     <span class="text-[11px] text-zinc-500">delivery</span>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            <!-- Context Inbox Staging Panel (Product Brain) -->
+            <section id="pb-inbox-section" class="w-full rounded-2xl bg-[#18191d] p-5 border border-[#2a2b30] shadow-sm space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">inbox</span>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h3 class="font-headline text-sm font-bold text-zinc-100">Pending Memory Inbox Patches</h3>
+                      <span id="pb-inbox-count" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono text-[10px] border border-amber-500/20">0 pending patches</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400">Protected updates to <code class="font-mono text-amber-400">product.md</code>, <code class="font-mono text-amber-400">strategy-and-constraints.md</code>, and <code class="font-mono text-amber-400">decisions.md</code> stage in <code class="font-mono">.context/.inbox/</code> with SHA-256 verification.</p>
+                  </div>
+                </div>
+                <button onclick="loadContextInbox()" class="px-3 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-300 text-xs font-mono flex items-center gap-1.5 border border-[#3b3d45] self-start sm:self-auto">
+                  <span class="material-symbols-outlined text-[15px]">refresh</span> Refresh
+                </button>
+              </div>
+              <div id="pb-inbox-list" class="space-y-2">
+                <div class="py-3 text-center text-zinc-500 text-xs font-mono">Checking .context/.inbox/...</div>
               </div>
             </section>
 
@@ -1725,7 +1759,7 @@
                     </div>
                     <div class="space-y-1.5">
                       <label class="block text-xs font-medium text-zinc-300">Workspace Root Path</label>
-                      <input type="text" id="setting-workspace-path" readonly value="." placeholder="(detected from local server)" class="w-full px-3 py-2 rounded-lg bg-[#121316]/50 border border-[#2a2b30] text-zinc-400 text-xs font-mono cursor-not-allowed"/>
+                      <input type="text" id="setting-workspace-path" readonly value="" placeholder="(detected from local server)" class="w-full px-3 py-2 rounded-lg bg-[#121316]/50 border border-[#2a2b30] text-zinc-400 text-xs font-mono cursor-not-allowed"/>
                     </div>
                   </div>
                 </div>
@@ -1799,9 +1833,12 @@
         <div>
           <label class="block text-xs font-mono uppercase text-zinc-400 mb-1">Target Knowledge File</label>
           <select id="modal-append-target" class="w-full py-2 px-3 rounded-lg bg-[#121316] border border-[#2a2b30] text-zinc-100 text-xs font-mono focus:outline-none focus:border-purple-400">
-            <option value="decisions.md">.context/decisions.md (Architecture & Product Decisions / ADR)</option>
-            <option value="discovery.md">.context/discovery.md (Customer Discovery & Validated Insights)</option>
-            <option value="strategy-and-constraints.md">.context/strategy-and-constraints.md (Strategy & Scope Bounds)</option>
+            <option value="decisions.md">.context/decisions.md (Protected — Stages to .inbox/)</option>
+            <option value="strategy-and-constraints.md">.context/strategy-and-constraints.md (Protected — Stages to .inbox/)</option>
+            <option value="product.md">.context/product.md (Protected — Stages to .inbox/)</option>
+            <option value="discovery.md">.context/discovery.md (Direct Append)</option>
+            <option value="architecture.md">.context/architecture.md (Direct Append)</option>
+            <option value="conventions.md">.context/conventions.md (Direct Append)</option>
           </select>
         </div>
 
@@ -1812,11 +1849,54 @@
       </div>
 
       <div class="flex items-center justify-between pt-3 border-t border-[#2a2b30]">
-        <span class="text-[11px] text-zinc-500 font-mono">Appends timestamped markdown block</span>
+        <span class="text-[11px] text-zinc-500 font-mono">Protected files stage to .context/.inbox/; additive logs append directly</span>
         <div class="flex items-center gap-2">
           <button onclick="closeQuickAppendModal()" class="px-3.5 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-300 text-xs">Cancel</button>
           <button onclick="submitQuickAppendModal()" class="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium text-xs shadow-sm flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-[16px]">add_circle</span> Append to File
+            <span class="material-symbols-outlined text-[16px]">add_circle</span> Submit Entry
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONTEXT INBOX PATCH PREVIEW MODAL ================= -->
+  <div id="inbox-preview-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#18191d] border border-[#2a2b30] rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="h-14 px-6 border-b border-[#2a2b30] flex items-center justify-between bg-[#1f2025]">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="material-symbols-outlined text-amber-400 text-[22px] shrink-0">inbox</span>
+          <div class="min-w-0">
+            <h3 class="font-headline font-bold text-zinc-100 text-sm flex items-center gap-2 truncate">
+              <span id="inbox-modal-title" class="truncate">Patch Preview</span>
+              <span id="inbox-modal-badge" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono text-[10px] border border-amber-500/20 shrink-0">pending</span>
+            </h3>
+            <p class="text-[11px] text-zinc-400 font-mono truncate" id="inbox-modal-meta">Target: .context/decisions.md</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="toggleInboxPreviewMode()" id="inbox-modal-toggle-btn" class="px-2.5 py-1 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-200 text-xs font-mono">Raw Markdown</button>
+          <button onclick="closeInboxPreviewModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-[#26272e]">
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="inbox-modal-warning" class="hidden mx-5 mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-mono"></div>
+
+      <div class="p-5 flex-1 overflow-y-auto">
+        <div id="inbox-modal-preview" class="p-4 rounded-xl bg-[#121316] border border-[#2a2b30] prose prose-invert max-w-none text-xs"></div>
+        <pre id="inbox-modal-raw" class="hidden p-4 rounded-xl bg-[#121316] border border-[#2a2b30] text-zinc-200 font-mono text-xs whitespace-pre-wrap break-words"></pre>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-[#2a2b30] bg-[#1f2025] flex items-center justify-between gap-2">
+        <button onclick="closeInboxPreviewModal()" class="px-3.5 py-1.5 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-300 text-xs">Close</button>
+        <div class="flex items-center gap-2">
+          <button onclick="discardInboxPatchFromModal()" class="px-3.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-medium flex items-center gap-1.5 transition-colors">
+            <span class="material-symbols-outlined text-[15px]">delete</span> Discard Patch
+          </button>
+          <button onclick="applyInboxPatchFromModal()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors">
+            <span class="material-symbols-outlined text-[15px]">check_circle</span> Approve &amp; Merge
           </button>
         </div>
       </div>
@@ -1832,37 +1912,63 @@
   <!-- JAVASCRIPT CONTROLLERS WITH FAVORITES SYSTEM -->
   <script>
     let globalArtifacts = [];
+    let globalInboxPatches = [];
+    let currentInboxPatchId = '';
+    let inboxPreviewIsRaw = false;
     let currentPreviewContent = '';
     let sidebarExpanded = true;
     let currentEditingFilename = '';
     let contextEditorIsPreview = false;
-    
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     // Skills dictionary for titles and icons (hydrated dynamically from /api/manifest)
     let SKILL_DETAILS = {
-      'create-prd': { name: 'PRD Generator', icon: 'description', color: 'text-amber-500', category: 'specification', description: 'Generates comprehensive PRDs across Lean, Agile, and Enterprise tiers.' },
-      'create-user-stories': { name: 'INVEST User Stories', icon: 'splitscreen', color: 'text-blue-400', category: 'specification', description: 'Generates INVEST user stories with Gherkin BDD criteria.' },
-      'refine-user-stories': { name: 'Story Refinement & SPIDR', icon: 'tune', color: 'text-blue-400', category: 'specification', description: 'Refines user stories, applies SPIDR splitting, and calculates readiness score.' },
-      'create-mockup': { name: 'HTML Wireframe & Prototype', icon: 'web', color: 'text-teal-400', category: 'specification', description: 'Generates interactive UI wireframes and prototypes.' },
-      'create-design-brief': { name: 'UI/UX Design Brief', icon: 'palette', color: 'text-teal-400', category: 'specification', description: 'Creates UI/UX design briefs with WCAG accessibility guidelines.' },
-      'create-documentation': { name: 'Technical & User Docs', icon: 'menu_book', color: 'text-zinc-400', category: 'specification', description: 'Generates OpenAPI specs, Mermaid diagrams, and user guides.' },
-      'brainstorm': { name: 'Opportunity Brainstorm', icon: 'psychology_alt', color: 'text-amber-500', category: 'ideation', description: 'Structured brainstorming with SCAMPER, HMW, and 6 Hats.' },
-      'validate-idea': { name: 'Idea & Hypothesis Validator', icon: 'fact_check', color: 'text-red-400', category: 'ideation', description: 'Validates product ideas with Strategyzer 4-Risk and Mom Test.' },
-      'ingest-context': { name: 'Context Ingestion Router', icon: 'input', color: 'text-purple-400', category: 'knowledge', description: 'Ingests raw notes and routes structured facts to .context/.' },
-      'compact-context': { name: 'Context Inbox & Compaction (/compact-context)', icon: 'compress', color: 'text-emerald-400', category: 'knowledge', description: 'Merges staged .context/.inbox/ patches and compacts bloated context files.' },
-      'apply-framework': { name: 'Modular Framework Runner', icon: 'hub', color: 'text-indigo-400', category: 'knowledge', description: 'Runs strategic, discovery, and prioritization frameworks.' },
-      'connect-mcp': { name: 'MCP Integration Manager', icon: 'cable', color: 'text-emerald-400', category: 'sync', description: 'Manages MCP connections across PM tools.' },
-      'sync-backlog': { name: 'Sync Backlog (/sync-backlog — Jira & GitHub Issues)', icon: 'task_alt', color: 'text-blue-500', category: 'sync', description: 'Pushes and pulls epics, user stories, and sprint status with Jira or GitHub Issues.' },
-      'sync-docs-design': { name: 'Sync Docs & Design (/sync-docs-design — Confluence, Notion, Figma & Miro)', icon: 'library_books', color: 'text-violet-400', category: 'sync', description: 'Synchronizes PRDs, docs, and design briefs with Confluence, Notion, Figma, and Miro.' },
-      'recommend-framework': { name: 'Framework Dispatcher', icon: 'auto_awesome', color: 'text-emerald-400', category: 'knowledge', description: 'Diagnoses product challenges and prescribes optimal frameworks.' },
-      'gui-run': { name: 'PM Command Center GUI', icon: 'open_in_browser', color: 'text-amber-500', category: 'gui', description: 'Launches the local PM Command Center web GUI.' }
+      "analyze-competitor": {"name": "Competitor Analysis & Battlecard", "icon": "compare_arrows", "color": "text-purple-400", "category": "strategy", "description": "Takes competitor URLs, release notes, or positioning dumps, compares them against .context/ product specs, and outputs a feature parity matrix, differentiation gaps, and a 1-page Sales/PM battlecard."},
+      "apply-framework": {"name": "Modular Framework Runner", "icon": "hub", "color": "text-indigo-400", "category": "knowledge", "description": "Executes modular strategic, discovery, or prioritization frameworks from frameworks/ over an idea, backlog, or PRD, and synchronizes results back to .context/."},
+      "audit-spec": {"name": "Spec Auditor & Pre-Mortem Critique", "icon": "fact_check", "color": "text-rose-400", "category": "specification", "description": "Audits draft PRDs and User Stories against .context/ single source of truth, flagging scope creep, missing edge cases, unvalidated assumptions, and architectural conflicts."},
+      "brainstorm": {"name": "Opportunity Brainstorm", "icon": "psychology_alt", "color": "text-amber-500", "category": "ideation", "description": "Facilitates structured product & feature brainstorming using SCAMPER, How Might We (HMW), 6 Thinking Hats, and Value vs. Effort matrix."},
+      "compact-context": {"name": "Compact Context & Memory Inbox", "icon": "compress", "color": "text-emerald-400", "category": "knowledge", "description": "Merges staged .context/.inbox/ patches with SHA-256 conflict detection after human review and compacts over-budget .context/*.md files while preserving per-file schemas and immutable decisions."},
+      "connect-mcp": {"name": "MCP Integration Manager", "icon": "cable", "color": "text-emerald-400", "category": "sync", "description": "Establishes, tests, and manages Model Context Protocol (MCP) integrations for external PM tools: Atlassian (Jira & Confluence), Linear, GitHub Issues, Figma, Miro, Notion, and Google Stitch across AGY, Claude Code, and Cursor IDEs."},
+      "create-design-brief": {"name": "UI/UX Design Brief", "icon": "palette", "color": "text-teal-400", "category": "specification", "description": "Creates comprehensive UI/UX Design Briefs including design objectives, user context, step-by-step user flows, component specs, WCAG 2.1 AA accessibility guidelines, and Figma handoff criteria."},
+      "create-documentation": {"name": "Technical & User Docs", "icon": "menu_book", "color": "text-zinc-400", "category": "specification", "description": "Generates dual-purpose technical and end-user documentation. Produces API schemas (OpenAPI format), Mermaid sequence diagrams, architecture specs, and step-by-step end-user manuals."},
+      "create-mockup": {"name": "HTML Wireframe & Prototype", "icon": "web", "color": "text-teal-400", "category": "specification", "description": "Generates clickable, interactive UI mockups and prototypes as self-contained HTML files styled with Tailwind CSS, supporting interactive tabs, modals, forms, and responsive device views."},
+      "create-prd": {"name": "PRD Generator", "icon": "description", "color": "text-amber-500", "category": "specification", "description": "Generates comprehensive Product Requirements Documents (PRDs) across 3 modes: Lean (Startup/MVP), Standard Agile (Growth/Mid-size), and Enterprise (Compliance/Scale)."},
+      "create-roadmap": {"name": "Outcome Roadmap Generator", "icon": "timeline", "color": "text-indigo-400", "category": "strategy", "description": "Transforms BACKLOG.md, .context/discovery.md, and prioritization scores into a stakeholder-ready Now / Next / Later or Quarterly OKR Outcome Roadmap."},
+      "create-stakeholder-update": {"name": "Stakeholder Update & Release Notes", "icon": "campaign", "color": "text-sky-400", "category": "communication", "description": "Synthesizes recent changes in BACKLOG.md, .context/decisions.md, and docs/ into tailored communications: Executive Weekly Digest, Engineering/Cross-Functional Update, or Customer-Facing Release Notes."},
+      "create-user-stories": {"name": "INVEST User Stories", "icon": "splitscreen", "color": "text-blue-400", "category": "specification", "description": "Generates user stories adhering to INVEST criteria, Concur format (As a/I want/So that), Gherkin Given-When-Then Acceptance Criteria, Fibonacci story points, and Definition of Done across Lean, Standard Agile, and Enterprise modes."},
+      "define-metrics-and-experiment": {"name": "Metrics & Experiment Plan", "icon": "query_stats", "color": "text-emerald-400", "category": "specification", "description": "Defines feature success metrics (North Star, Primary, Guardrail), event tracking taxonomy (events + properties), and A/B test or rollout hypotheses before engineering begins building."},
+      "evaluate-launch": {"name": "Post-Launch Retrospective", "icon": "published_with_changes", "color": "text-cyan-400", "category": "operations", "description": "Evaluates post-launch performance data against the PRD's original success metrics, logs whether the bet succeeded/failed/iterated, and stages lessons learned via .context/.inbox/ for .context/decisions.md."},
+      "gui-run": {"name": "PM Command Center GUI", "icon": "open_in_browser", "color": "text-amber-500", "category": "gui", "description": "Launches the PM Command Center visual web application (GUI) locally on port 3000 and automatically opens it in your default web browser."},
+      "ingest-context": {"name": "Context Ingestion Router", "icon": "input", "color": "text-purple-400", "category": "knowledge", "description": "Ingests raw unstructured inputs (meeting notes, customer interview transcripts, Slack dumps, existing PRDs, codebase READMEs, or MCP pages) and routes structured updates into .context/ product knowledge files."},
+      "plan-launch": {"name": "GTM Launch Plan", "icon": "rocket_launch", "color": "text-amber-500", "category": "operations", "description": "Generates a tiered launch plan (Tier 1 Major, Tier 2 Standard, Tier 3 Silent) from a PRD, including positioning messaging, internal enablement FAQs, rollout checklists, and rollback triggers."},
+      "prep-meeting": {"name": "Meeting Prep & Defense Brief", "icon": "forum", "color": "text-blue-400", "category": "communication", "description": "Prepares a 1-page briefing doc before a tough stakeholder review, board meeting, or customer call, pulling past decisions, anticipated objections, trade-off options, and talking points."},
+      "prepare-user-interview": {"name": "User Interview Script & Guide", "icon": "record_voice_over", "color": "text-teal-400", "category": "discovery", "description": "Generates non-leading Mom Test interview guides, screener questions, and assumption probes tailored to a specific target persona and hypothesis before user discovery sessions."},
+      "recommend-framework": {"name": "Framework Dispatcher", "icon": "auto_awesome", "color": "text-emerald-400", "category": "knowledge", "description": "Diagnoses PM bottlenecks, uncertainty, or prioritization challenges, recommends the optimal framework & skill with a lightweight alternative and anti-pattern warning, and guides execution."},
+      "refine-user-stories": {"name": "Story Refinement & SPIDR", "icon": "tune", "color": "text-blue-400", "category": "specification", "description": "Grooms and refines existing user stories. Detects ambiguity, splits large stories using the SPIDR framework, adds missing Gherkin edge cases, and calculates a Grooming Readiness Score (0-100%)."},
+      "sync-backlog": {"name": "Sync Delivery Backlog (Jira, GitHub & Linear)", "icon": "task_alt", "color": "text-blue-500", "category": "sync", "description": "Pushes and pulls epics, user stories, cycles, acceptance criteria, and triage queues between local PM artifacts and issue trackers (Jira, GitHub Issues, or Linear) via MCP."},
+      "sync-docs-design": {"name": "Sync Docs & Design (Confluence, Notion, Figma, Miro)", "icon": "library_books", "color": "text-violet-400", "category": "sync", "description": "Synchronizes PRDs, documentation, discovery maps, and design briefs with knowledge bases (Confluence, Notion) and visual collaboration tools (Figma, Miro) via MCP."},
+      "triage-feedback": {"name": "Customer Feedback Triage", "icon": "mark_email_unread", "color": "text-yellow-400", "category": "discovery", "description": "Batch-processes raw customer feedback, support tickets, NPS verbatims, or sales call notes, clustering them by frequency and severity, and mapping them to opportunities in .context/discovery.md."},
+      "validate-idea": {"name": "Idea & Hypothesis Validator", "icon": "fact_check", "color": "text-red-400", "category": "ideation", "description": "Validates product ideas, feature concepts, and business hypotheses using Strategyzer 4-Risk Analysis, Osterwalder's 44-Experiment Selector, The Mom Test customer interview framework, TAM/SAM/SOM market sizing, and Pre-mortem risk identification."}
     };
 
     const CATEGORY_META = {
-      'ideation': { title: 'Ideation & Validation', order: 1 },
-      'specification': { title: 'Specifications & Delivery', order: 2 },
-      'knowledge': { title: 'Knowledge & Context', order: 3 },
-      'sync': { title: 'External Sync (MCP)', order: 4 },
-      'gui': { title: 'GUI & Workspace', order: 5 }
+      'strategy': { title: 'Strategy & Roadmapping', order: 1 },
+      'discovery': { title: 'Continuous Discovery', order: 2 },
+      'ideation': { title: 'Ideation & Validation', order: 3 },
+      'specification': { title: 'Specifications & Delivery', order: 4 },
+      'operations': { title: 'Launch & Operations', order: 5 },
+      'communication': { title: 'Stakeholder Comms', order: 6 },
+      'knowledge': { title: 'Knowledge & Context', order: 7 },
+      'sync': { title: 'External Sync (MCP)', order: 8 },
+      'gui': { title: 'GUI & Workspace', order: 9 }
     };
 
     let RAW_FRAMEWORKS = [];
@@ -1946,23 +2052,30 @@
         grouped[cat].push({ id, ...skill });
       });
 
+      const knownCats = Object.keys(CATEGORY_META).sort(
+        (a, b) => (CATEGORY_META[a].order || 999) - (CATEGORY_META[b].order || 999)
+      );
+      const unknownCats = Object.keys(grouped).filter(cat => !CATEGORY_META[cat]).sort();
+      const orderedCats = [...knownCats, ...unknownCats];
+
       let html = '';
-      Object.keys(CATEGORY_META).forEach(cat => {
+      orderedCats.forEach(cat => {
         const skillsInCat = grouped[cat] || [];
         if (skillsInCat.length === 0) return;
 
-        const catInfo = CATEGORY_META[cat];
+        const catTitle = (CATEGORY_META[cat] && CATEGORY_META[cat].title)
+          || cat.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
         html += `
           <div class="space-y-1">
-            <div class="px-2 text-[10px] font-mono text-zinc-500 uppercase tracking-wider font-semibold sidebar-label">${catInfo.title}</div>
+            <div class="px-2 text-[10px] font-mono text-zinc-500 uppercase tracking-wider font-semibold sidebar-label">${escapeHtml(catTitle)}</div>
             ${skillsInCat.map(s => `
-              <div data-skill-id="${s.id}" class="sidebar-skill-item w-full p-2 rounded-lg hover:bg-[#26272e] text-zinc-300 hover:text-zinc-100 flex items-center justify-between transition-colors group cursor-pointer" onclick="triggerSkillFromSidepanel('${s.id}')">
+              <div data-skill-id="${escapeHtml(s.id)}" class="sidebar-skill-item w-full p-2 rounded-lg hover:bg-[#26272e] text-zinc-300 hover:text-zinc-100 flex items-center justify-between transition-colors group cursor-pointer" onclick="triggerSkillFromSidepanel('${escapeHtml(s.id)}')">
                 <div class="sidebar-skill-main flex items-center gap-2.5 min-w-0">
-                  <span class="material-symbols-outlined text-[18px] ${s.color} shrink-0">${s.icon}</span>
-                  <span class="text-[13px] font-medium truncate sidebar-label">${s.name}</span>
+                  <span class="material-symbols-outlined text-[18px] ${escapeHtml(s.color)} shrink-0">${escapeHtml(s.icon)}</span>
+                  <span class="text-[13px] font-medium truncate sidebar-label">${escapeHtml(s.name)}</span>
                 </div>
-                <button onclick="toggleFavorite('${s.id}', event)" title="Pin to Favorites" class="sidebar-fav opacity-40 group-hover:opacity-100 hover:scale-110 transition-all p-0.5 text-zinc-400 hover:text-amber-400">
-                  <span class="material-symbols-outlined text-[16px]" id="fav-icon-${s.id}">star_outline</span>
+                <button onclick="toggleFavorite('${escapeHtml(s.id)}', event)" title="Pin to Favorites" class="sidebar-fav opacity-40 group-hover:opacity-100 hover:scale-110 transition-all p-0.5 text-zinc-400 hover:text-amber-400">
+                  <span class="material-symbols-outlined text-[16px]" id="fav-icon-${escapeHtml(s.id)}">star_outline</span>
                 </button>
               </div>
             `).join('')}
@@ -2209,6 +2322,7 @@
           const modeSelect = document.getElementById('setting-harness-mode');
           if (modeSelect) modeSelect.value = mode;
         }
+        loadContextInbox();
 
         // Hydrate favorite skills from config
         if (data.config && Array.isArray(data.config.favorite_skills)) {
@@ -2516,26 +2630,48 @@
     let studioCanvasMode = 'preview'; // 'preview' | 'edit'
 
     const SKILL_PLACEHOLDERS = {
+      'analyze-competitor': 'Provide competitor name, URL, release notes, or positioning notes to build a battlecard & parity matrix...',
+      'audit-spec': 'Paste or point to a draft PRD / User Stories file in docs/ for a 5-point pm-critic audit or Pre-Mortem...',
       'create-prd': 'Describe the feature, user problem, target audience, or paste raw meeting notes...',
+      'create-roadmap': 'Specify horizon format (Now/Next/Later or Quarterly OKR) and target outcomes from BACKLOG.md...',
+      'create-stakeholder-update': 'Choose update format (Executive Digest, Cross-Functional Sync, or Customer Release Notes)...',
       'create-user-stories': 'Describe the feature or epic to slice into INVEST user stories with Gherkin acceptance criteria...',
+      'define-metrics-and-experiment': 'Specify the feature/PRD to define North Star, Guardrail metrics, event schema, and rollout rules...',
+      'evaluate-launch': 'Provide post-launch telemetry and target PRD path in docs/ for a Day-14/Day-60 retrospective...',
+      'plan-launch': 'Specify Launch Tier (Tier 1 Major, Tier 2 Standard, Tier 3 Silent) and target PRD for a GTM rollout plan...',
+      'prep-meeting': 'Describe attendees (roles/skeptics) and the proposal to generate a 1-page stakeholder defense brief...',
+      'prepare-user-interview': 'Specify target persona, Zone-1 riskiest assumption, and research focus for a Mom Test script...',
       'refine-user-stories': 'Paste draft user stories or backlog items to refine, SPIDR split, and check for acceptance edge cases...',
       'create-mockup': 'Describe the screen layout, key user actions, Tailwind visual elements, and modal interactions...',
       'create-design-brief': 'Describe the UI/UX problem, user flow steps, component requirements, and WCAG accessibility bounds...',
       'create-documentation': 'Describe the system architecture, API endpoints, or user workflows to document with Mermaid diagrams...',
       'brainstorm': 'Describe the opportunity area, user bottleneck, or problem to ideate with SCAMPER / HMW / 6 Thinking Hats...',
+      'triage-feedback': 'Paste support tickets, NPS verbatims, or feedback batches to deduplicate and score by Severity x Frequency...',
       'validate-idea': 'Describe the product hypothesis, customer segment, or business model risk to de-risk with Strategyzer & Mom Test...',
       'recommend-framework': 'Describe your current product dilemma, prioritization hurdle, or team delivery bottleneck...',
       'ingest-context': 'Paste raw meeting transcripts, customer interview notes, Slack dump, or product wikis to compound knowledge...',
-      'compact-context': 'Review pending .context/.inbox/ patches (--apply-inbox) or compact bloated context files (--compact)...',
+      'compact-context': 'Review pending .context/.inbox/ patches (--apply-inbox) or compact over-budget context files (--compact)...',
       'apply-framework': 'Describe the product problem or backlog to evaluate through a structured product management framework...',
-      'sync-backlog': 'Specify Jira project key or GitHub owner/repo to pull issues or push refined user stories...',
-      'sync-docs-design': 'Specify Confluence/Notion page or Figma/Miro URL to synchronize documentation, specs, or discovery boards...'
+      'connect-mcp': 'Specify MCP integration provider (Atlassian, GitHub, Linear, Figma, Miro, Notion, Stitch) to configure or test...',
+      'sync-backlog': 'Specify Jira project key, GitHub owner/repo, or Linear team key to pull issues or push refined user stories...',
+      'sync-docs-design': 'Specify Confluence/Notion page or Figma/Miro URL to synchronize documentation, specs, or discovery boards...',
+      'gui-run': 'Launch or configure the local PM Command Center UI workspace...'
     };
 
     const SKILL_DEST_MAP = {
+      'analyze-competitor': 'docs/competitive/',
+      'audit-spec': 'docs/reviews/',
       'create-prd': 'docs/prds/',
+      'create-roadmap': 'docs/roadmap/',
+      'create-stakeholder-update': 'docs/updates/',
       'create-user-stories': 'docs/stories/',
+      'define-metrics-and-experiment': 'docs/specs/',
+      'evaluate-launch': 'docs/retrospectives/',
+      'plan-launch': 'docs/gtm/',
+      'prep-meeting': 'docs/meetings/',
+      'prepare-user-interview': 'docs/research/',
       'refine-user-stories': 'docs/stories/',
+      'triage-feedback': 'docs/discovery/',
       'validate-idea': 'docs/validation/',
       'create-mockup': 'mockups/',
       'create-design-brief': 'docs/specs/',
@@ -2857,6 +2993,7 @@
           if (data.github_owner && document.getElementById('input-github-owner')) document.getElementById('input-github-owner').value = data.github_owner;
           if (data.github_repo && document.getElementById('input-github-repo')) document.getElementById('input-github-repo').value = data.github_repo;
           if (data.notion_root_page_id && document.getElementById('input-notion-page')) document.getElementById('input-notion-page').value = data.notion_root_page_id;
+          if (data.workspace_path && document.getElementById('setting-workspace-path')) document.getElementById('setting-workspace-path').value = data.workspace_path;
         }
 
         loadEnvStatus();
@@ -3284,14 +3421,19 @@
         const res = await fetch('/api/context-append', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ target_file: targetFile, entry: snippet })
+          body: JSON.stringify({ target_file: targetFile, entry: snippet, skill: studioActiveSkill || 'skill-studio' })
         });
         const data = await res.json();
         if (data.success) {
-          showGlobalToast(`🧠 Appended insight to .context/${targetFile}!`, 'psychology');
+          if (data.staged) {
+            showGlobalToast(`📥 Staged patch ${data.patch_id} in .context/.inbox/ for ${data.target}`, 'inbox');
+          } else {
+            showGlobalToast(`🧠 Appended insight to .context/${targetFile}!`, 'psychology');
+          }
           document.getElementById('writeback-snippet').value = '';
           loadProductBrainHealth();
           loadContextOverview();
+          loadContextInbox();
         } else {
           showGlobalToast(`Append failed: ${data.error}`, 'error');
         }
@@ -3356,6 +3498,227 @@
       }
     }
 
+    // ================= LIVE CONTEXT INBOX (.context/.inbox/) =================
+    async function loadContextInbox() {
+      try {
+        const res = await fetch('/api/inbox');
+        if (!res.ok) return;
+        const data = await res.json();
+        const patches = Array.isArray(data.patches) ? data.patches : [];
+        globalInboxPatches = patches;
+        const count = patches.length;
+        const staleCount = data.stale_count || patches.filter(p => p.stale).length;
+
+        const labelText = staleCount > 0
+          ? `${count} pending (${staleCount} conflict${staleCount > 1 ? 's' : ''})`
+          : `${count} pending ${count === 1 ? 'patch' : 'patches'}`;
+
+        ['context-inbox-count', 'pb-inbox-count'].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = labelText;
+          if (staleCount > 0) {
+            el.className = 'px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 font-mono text-[10px] border border-rose-500/30';
+          } else if (count > 0) {
+            el.className = 'px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-mono text-[10px] border border-amber-500/30';
+          } else {
+            el.className = 'px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-mono text-[10px] border border-emerald-500/20';
+          }
+        });
+
+        renderInboxPatchRows('context-inbox-list', patches, true);
+        renderInboxPatchRows('pb-inbox-list', patches, false);
+      } catch (err) {
+        console.warn('Could not load Context Inbox', err);
+      }
+    }
+
+    function renderInboxPatchRows(containerId, patches, hideWhenEmpty) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      if (!patches || patches.length === 0) {
+        if (hideWhenEmpty) {
+          container.classList.add('hidden');
+          container.innerHTML = '';
+        } else {
+          container.classList.remove('hidden');
+          container.innerHTML = `<div class="py-3 text-center text-zinc-500 text-xs font-mono">Inbox clean — 0 pending patches in <code class="text-zinc-400">.context/.inbox/</code>.</div>`;
+        }
+        return;
+      }
+
+      container.classList.remove('hidden');
+      container.innerHTML = patches.map(p => {
+        const safeId = escapeHtml(p.patch_id);
+        const safeTarget = escapeHtml(p.target || '');
+        const safeSection = escapeHtml(p.target_section || '');
+        const safeSkill = escapeHtml(p.skill || 'manual');
+        const safeSummary = escapeHtml(p.summary || 'Proposed context update');
+        const statusBadge = p.stale
+          ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono">SHA conflict</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-mono">${escapeHtml(p.effective_status || 'pending')}</span>`;
+
+        return `
+          <div class="p-3 rounded-xl bg-[#121316] border ${p.stale ? 'border-rose-500/40' : 'border-[#2a2b30]'} flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <code class="text-[11px] text-zinc-100 font-mono font-semibold truncate">${safeId}</code>
+                <span class="px-1.5 py-0.5 rounded bg-[#26272e] text-zinc-300 font-mono text-[10px]">${safeTarget}</span>
+                <span class="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-300 font-mono text-[10px]">/${safeSkill}</span>
+                ${statusBadge}
+              </div>
+              <p class="text-xs text-zinc-400 truncate" title="${safeSummary}">${safeSummary}${safeSection ? ` <span class="text-zinc-500 font-mono text-[10px]">(${safeSection})</span>` : ''}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="previewInboxPatch('${safeId}')" class="px-2.5 py-1 rounded-lg bg-[#26272e] hover:bg-[#31323a] text-zinc-200 text-xs flex items-center gap-1 border border-[#3b3d45] transition-colors">
+                <span class="material-symbols-outlined text-[14px]">visibility</span> Preview
+              </button>
+              <button onclick="applyInboxPatch('${safeId}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-medium flex items-center gap-1 transition-colors">
+                <span class="material-symbols-outlined text-[14px]">check_circle</span> Approve &amp; Merge
+              </button>
+              <button onclick="discardInboxPatch('${safeId}')" class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs flex items-center gap-1 transition-colors">
+                <span class="material-symbols-outlined text-[14px]">delete</span> Discard
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function previewInboxPatch(patchId) {
+      const patch = globalInboxPatches.find(p => p.patch_id === patchId);
+      if (!patch) {
+        showGlobalToast(`Patch ${patchId} not found`, 'warning');
+        return;
+      }
+      currentInboxPatchId = patchId;
+      inboxPreviewIsRaw = false;
+
+      const modal = document.getElementById('inbox-preview-modal');
+      const titleEl = document.getElementById('inbox-modal-title');
+      const badgeEl = document.getElementById('inbox-modal-badge');
+      const metaEl = document.getElementById('inbox-modal-meta');
+      const warnEl = document.getElementById('inbox-modal-warning');
+      const previewEl = document.getElementById('inbox-modal-preview');
+      const rawEl = document.getElementById('inbox-modal-raw');
+      const toggleBtn = document.getElementById('inbox-modal-toggle-btn');
+
+      if (titleEl) titleEl.textContent = patch.patch_id;
+      if (metaEl) {
+        metaEl.textContent = `Target: ${patch.target}${patch.target_section ? ' -> ' + patch.target_section : ''} • Skill: /${patch.skill}`;
+      }
+      if (badgeEl) {
+        badgeEl.textContent = patch.stale ? 'SHA Conflict' : (patch.effective_status || 'pending');
+        badgeEl.className = patch.stale
+          ? 'px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 font-mono text-[10px] border border-rose-500/30 shrink-0'
+          : 'px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono text-[10px] border border-amber-500/20 shrink-0';
+      }
+      if (warnEl) {
+        if (patch.stale) {
+          warnEl.textContent = `Base SHA-256 mismatch: ${patch.target} changed after this patch was staged (${(patch.base_sha256 || '').slice(0, 12)} != ${(patch.current_sha256 || '').slice(0, 12)}). Merging requires force confirmation.`;
+          warnEl.classList.remove('hidden');
+        } else {
+          warnEl.classList.add('hidden');
+        }
+      }
+      const bodyText = patch.content || '';
+      if (rawEl) {
+        rawEl.textContent = bodyText;
+        rawEl.classList.add('hidden');
+      }
+      if (previewEl) {
+        previewEl.innerHTML = typeof marked !== 'undefined' ? marked.parse(bodyText) : `<pre>${escapeHtml(bodyText)}</pre>`;
+        previewEl.classList.remove('hidden');
+      }
+      if (toggleBtn) toggleBtn.textContent = 'Raw Markdown';
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function toggleInboxPreviewMode() {
+      const previewEl = document.getElementById('inbox-modal-preview');
+      const rawEl = document.getElementById('inbox-modal-raw');
+      const toggleBtn = document.getElementById('inbox-modal-toggle-btn');
+      inboxPreviewIsRaw = !inboxPreviewIsRaw;
+      if (inboxPreviewIsRaw) {
+        previewEl?.classList.add('hidden');
+        rawEl?.classList.remove('hidden');
+        if (toggleBtn) toggleBtn.textContent = 'Formatted View';
+      } else {
+        rawEl?.classList.add('hidden');
+        previewEl?.classList.remove('hidden');
+        if (toggleBtn) toggleBtn.textContent = 'Raw Markdown';
+      }
+    }
+
+    function closeInboxPreviewModal() {
+      document.getElementById('inbox-preview-modal')?.classList.add('hidden');
+      currentInboxPatchId = '';
+    }
+
+    async function applyInboxPatch(patchId, force = false) {
+      if (!patchId) return;
+      try {
+        const res = await fetch('/api/inbox/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patch_id: patchId, force })
+        });
+        const data = await res.json();
+        if (res.status === 409 && data.status === 'conflict') {
+          const proceed = confirm(
+            `${data.reason}\n\nClick OK to force-merge into ${data.target} anyway, or Cancel to review/re-stage first.`
+          );
+          if (proceed) {
+            return applyInboxPatch(patchId, true);
+          }
+          showGlobalToast(`Merge paused due to base SHA-256 conflict on ${patchId}`, 'warning');
+          return;
+        }
+        if (res.ok && data.ok) {
+          showGlobalToast(`Merged ${patchId} into ${data.target}`, 'check_circle');
+          if (currentInboxPatchId === patchId) closeInboxPreviewModal();
+          loadContextInbox();
+          loadContextOverview();
+          loadProductBrainHealth();
+        } else {
+          showGlobalToast(`Apply failed: ${data.error || data.reason || 'Unknown error'}`, 'error');
+        }
+      } catch (e) {
+        showGlobalToast(`Error applying patch: ${e.message}`, 'error');
+      }
+    }
+
+    async function discardInboxPatch(patchId) {
+      if (!patchId) return;
+      try {
+        const res = await fetch('/api/inbox/discard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patch_id: patchId })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          showGlobalToast(`Discarded inbox patch ${patchId}`, 'delete');
+          if (currentInboxPatchId === patchId) closeInboxPreviewModal();
+          loadContextInbox();
+          loadContextOverview();
+        } else {
+          showGlobalToast(`Discard failed: ${data.error || 'Unknown error'}`, 'error');
+        }
+      } catch (e) {
+        showGlobalToast(`Error discarding patch: ${e.message}`, 'error');
+      }
+    }
+
+    function applyInboxPatchFromModal() {
+      if (currentInboxPatchId) applyInboxPatch(currentInboxPatchId, false);
+    }
+
+    function discardInboxPatchFromModal() {
+      if (currentInboxPatchId) discardInboxPatch(currentInboxPatchId);
+    }
+
     // ================= PRODUCT BRAIN (.context/) MANAGER =================
     async function loadProductBrainHealth() {
       try {
@@ -3363,7 +3726,7 @@
         if (!res.ok) return;
         const data = await res.json();
 
-        const files = data.files || [];
+        const files = data.files_list || (Array.isArray(data.files) ? data.files : Object.values(data.files || {}));
         const totalWords = files.reduce((acc, f) => acc + (f.words || 0), 0);
         const groundedFiles = files.filter(f => (f.words || 0) > 150).length;
         const avgScore = files.length > 0 ? Math.round(files.reduce((acc, f) => acc + (f.completeness_score || 0), 0) / files.length) : 0;
@@ -3380,6 +3743,7 @@
 
         renderProductBrainCards(files);
         initStudioContextPills(files);
+        loadContextInbox();
       } catch (err) {
         console.warn('Could not load product brain health', err);
       }
@@ -3477,14 +3841,19 @@
         const res = await fetch('/api/context-append', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ target_file: targetFile, entry: content })
+          body: JSON.stringify({ target_file: targetFile, entry: content, skill: 'ui-quick-append' })
         });
         const data = await res.json();
         if (data.success) {
-          showGlobalToast(`🧠 Successfully appended entry to .context/${targetFile}!`, 'check_circle');
+          if (data.staged) {
+            showGlobalToast(`📥 Staged patch ${data.patch_id} in .context/.inbox/ for ${data.target}`, 'inbox');
+          } else {
+            showGlobalToast(`🧠 Successfully appended entry to .context/${targetFile}!`, 'check_circle');
+          }
           closeQuickAppendModal();
           loadProductBrainHealth();
           loadContextOverview();
+          loadContextInbox();
         } else {
           showGlobalToast(`Error: ${data.error}`, 'error');
         }
@@ -3902,6 +4271,7 @@
               }
             }
           }
+          loadContextInbox();
         } catch (e) {
           // Silent polling error catch
         }
@@ -3926,6 +4296,7 @@
       loadAppVersion();
       loadHarnessManifest();
       loadContextOverview();
+      loadContextInbox();
       loadProductBrainHealth();
       loadUserSettingsInDashboard();
       loadArtifactsFromApi();

@@ -37,7 +37,7 @@ flowchart LR
 
 ### Stage 4: Knowledge Compounding (Write-Back)
 1. Save roadmap to `docs/roadmap/outcome_roadmap_[current_period].md`.
-2. On user confirmation, align horizon tags in [`.context/discovery.md`](../../.context/discovery.md) and [`BACKLOG.md`](../../BACKLOG.md); stage any `product.md` / `strategy-and-constraints.md` updates in `.context/.inbox/`.
+2. On user confirmation, align horizon tags in [`.context/discovery.md`](../../.context/discovery.md) and [`BACKLOG.md`](../../BACKLOG.md); stage any `product.md`, `strategy-and-constraints.md`, or `decisions.md` updates via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill create-roadmap`.
 
 ## 🔄 Suggested Next Skills
 - `prep-meeting` (executive defense brief) · `create-user-stories` / [`user-story-mapping.md`](../../frameworks/operations/user-story-mapping.md) · [`assumption-mapping.md`](../../frameworks/discovery/assumption-mapping.md)

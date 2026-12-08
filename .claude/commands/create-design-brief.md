@@ -63,8 +63,8 @@ Capture newly established UI patterns and design conventions back into `.context
 1. **Propose Write-Back Updates**:
    - Summarize reusable component patterns, modal interaction standards, or color token rules defined in the brief.
 2. **Prompt for Permission**:
-   - *"Would you like me to update `.context/architecture.md` with these newly defined UI component specifications and record the design handoff in `.context/decisions.md`?"*
-3. **Persist on Approval**: Update the targeted `.context/` files upon user confirmation.
+   - *"Would you like me to update `.context/architecture.md` with these newly defined UI component specifications and stage a design handoff record in `.context/.inbox/` for `.context/decisions.md`?"*
+3. **Persist on Approval**: Update `.context/architecture.md` directly upon confirmation, and NEVER overwrite protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) directly—stage patches via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill create-design-brief` for `/compact-context` review.
 
 ### Final Step: Verify-on-Stop Guard
 

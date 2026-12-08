@@ -10,32 +10,17 @@ alwaysApply: false
 # 📖 User Story Generation Skill
 
 ## Overview
-The `create-user-stories` skill breaks down PRDs, feature specs, or epics into actionable, engineering-ready user stories. Every generated story strictly enforces INVEST criteria and Gherkin BDD test scenarios, grounded in `.context/`.
+Decomposes grounded PRDs and validated opportunities into engineering-ready work items adapted to the workspace deliverable tier (`lean`, `standard`, `enterprise`) and `operating_model`, enforcing INVEST criteria and mandatory 4-way Gherkin BDD scenarios.
 
 ---
 
-## ⚙️ Supported Operational Modes
-Select or inherit the operational mode from `.context/harness-config.yaml`:
-1. **⚡ Lean Mode (`lean`)**:
-   - Short narrative + concise bullet-point acceptance criteria.
-   - Template: `templates/user-stories/lean.md`
-2. **🎯 Standard Agile Mode (`standard`)** *(Default)*:
-   - Full INVEST criteria validation + Gherkin (`Given/When/Then`) Acceptance Criteria + Fibonacci Story Points ($1, 2, 3, 5, 8$) + Definition of Done checklist.
-   - Template: `templates/user-stories/standard.md`
-3. **🏢 Enterprise Mode (`enterprise`)**:
-   - Gherkin BDD + Security assertions (RBAC, OIDC) + Compliance tags (`[SOC2]`, `[GDPR]`) + Telemetry event payload + Audit log specifications.
-   - Template: `templates/user-stories/enterprise.md`
+## ⚙️ Supported Deliverable Tiers & BDD Standards
+Inherit tier from `.context/harness-config.yaml` (`default_tier`) or PM override:
+1. **⚡ Lean Mode (`lean`):** Short narrative + concise bullet acceptance criteria (`templates/user-stories/lean.md`).
+2. **🎯 Standard Agile Mode (`standard`)** *(Default)*: Full INVEST validation + Gherkin `Given/When/Then` Acceptance Criteria + sizing + DoD checklist (`templates/user-stories/standard.md`).
+3. **🏢 Enterprise Mode (`enterprise`):** Gherkin BDD + RBAC/OIDC security assertions + compliance tags (`[SOC2]`, `[GDPR]`) + telemetry payloads + audit logging (`templates/user-stories/enterprise.md`).
 
----
-
-## 📋 Best Practices & Standards Enforced
-- **INVEST Criteria Validation**: Independent, Negotiable, Valuable, Estimable, Small ($\le 5$ points), Testable.
-- **Strict Gherkin BDD Syntax**: Every scenario must use explicit `Given [Context], When [Action], Then [Expected Result]`.
-- **Mandatory 4-Way Scenario Coverage**:
-  1. Happy Path (Nominal execution).
-  2. Boundary Conditions (Zero-state, empty collections, maximum inputs).
-  3. Negative / Error States (Validation errors, timeout, network failure, 4xx/5xx).
-  4. Asynchronous & Loading States (Disabled triggers, progress indicators).
+- **Mandatory 4-Way Scenario Coverage (`standard` & `enterprise`):** Every work item includes explicit `Given/When/Then` scenarios covering **(1) Happy Path**, **(2) Boundary/Empty States**, **(3) Negative/Error & Timeout Paths**, and **(4) Asynchronous/Loading States**.
 
 ---
 
@@ -45,57 +30,49 @@ Select or inherit the operational mode from `.context/harness-config.yaml`:
 
 Before asking questions or drafting, run:
 `python3 scripts/verify-context-gate.py --mode pre-skill --skill create-user-stories --context-dir .context`
-If the script outputs `"decision": "block"`, **STOP immediately**, surface the `violations` list to the user, and offer to run `/ingest-context` or `/validate-idea`.
+If `"decision": "block"`, **STOP immediately**, surface `violations`, and offer `/ingest-context` or `/validate-idea`.
 
 ### Stage 1: Context Hydration
-Before breaking down epics, ground the agent in system and process conventions:
-1. **Read Core Context**:
-   - Ingest `.context/harness-config.yaml` to detect `default_tier` and active mode.
-   - Ingest `.context/conventions.md` to load the exact Definition of Ready (DoR), Gherkin rules, and Fibonacci estimation guidelines.
-   - Ingest `.context/product.md` to verify persona roles and user journey alignment.
-   - Ingest `.context/architecture.md` to understand existing data models, API endpoints, and authentication patterns.
-2. **Embedded Codebase Inspection** *(if `mode: embedded`)*:
-   - Check repository directories (e.g. `src/components/`, `src/services/`, database migrations) to ensure technical tasks in stories map to real codebase structures.
+1. **Harness Config:** Ingest `.context/harness-config.yaml` to retrieve `default_tier` and `operating_model` (`scrum` | `shape-up` | `kanban` | `gist`).
+2. **Core Context:** Ingest `.context/product.md` (personas, journeys), `.context/discovery.md` (`OUT-*` outcomes, `OPP-*` evidence), `.context/strategy-and-constraints.md` (Explicit Strategic Non-Goals & ToC bottleneck), `.context/decisions.md` (`PDR-*` rules), `.context/conventions.md` (DoR & Gherkin rules), and `.context/architecture.md` (data models, APIs, auth).
+3. **Embedded Codebase Inspection** *(if `mode: embedded`)*: Inspect repository modules (`src/`, `services/`, migrations) so technical tasks reference real code boundaries.
 
-### Stage 2: Socratic Clarifying Gate
-Evaluate whether the input epic or PRD text is sufficiently detailed for story decomposition:
-1. **Ambiguity Audit**: Check if user roles, permission tiers, business logic edge cases, or external error behaviors are unspecified.
-2. **Socratic Inquiry**: If critical inputs are missing, **STOP** and ask the user **2 to 4 sharp, concrete clarifying questions**:
-   - *"What specific error message and UI recovery state should occur when an invalid input or system timeout happens?"*
-   - *"Are there multiple permission roles (e.g., Admin vs Viewer) with different access boundaries for this feature?"*
-   - *"What is the expected empty state when a first-time user encounters this view?"*
-3. **Fast-Draft Escape Hatch**: If the user replies *"proceed with assumptions"* (or requests immediate tickets), proceed directly to Stage 3, explicitly enumerating assumed error behaviors and default states inside the acceptance criteria.
+### Stage 2: Front-Door Solution-First Pushback & Epistemic State Ledger
+Never slice unvetted wishes directly into sprint tickets:
+1. **Solution-First & Non-Goal Cross-Check (Mandatory Before Slicing):**
+   - Cross-check the request against `.context/discovery.md` (`OUT-*`/`OPP-*` problem evidence), `.context/strategy-and-constraints.md` (**Explicit Strategic Non-Goals** & ToC bottleneck), and `.context/decisions.md` (`PDR-*`).
+   - **Pushback Rule:** If asked to write tickets for a solution-first feature wish lacking a parent PRD or `OUT-*`/`OPP-*` discovery evidence, challenge the premature build jump—ask what validated problem justifies engineering capacity now and recommend [`validate-idea`](../validate-idea/SKILL.md) or [`create-prd`](../create-prd/SKILL.md) first (unless the PM explicitly overrides). Flag any collision with Explicit Non-Goals or settled `PDR-*` rules under `Conflicting`.
+2. **Pre-Draft Epistemic State Ledger:**
+   Output a concise 4-bucket ledger before slicing stories:
+   - **Known:** Verified personas, `OUT-*`/`OPP-*` pains, API endpoints, and DoR rules with exact `.context/` or PRD citations.
+   - **Assumed:** Unspecified UI states, error copy, or permission defaults pending confirmation.
+   - **Missing:** Blocking behavioral gaps (role boundaries, HTTP error/timeout recovery, empty states, appetite/size limits).
+   - **Conflicting:** Contradictions against `.context/strategy-and-constraints.md` non-goals, `.context/decisions.md` PDRs, or `.context/architecture.md` schemas.
+3. **Socratic Resolution & Escape Hatch:**
+   - If `Conflicting` entries or critical `Missing` gaps exist, **STOP** and ask **2 to 4 sharp clarifying questions** tied directly to those ledger items.
+   - If the PM replies *"proceed with assumptions"*, advance to Stage 3 and label every `Assumed` error/state rule explicitly inside the stories' assumptions and acceptance notes.
 
-### Stage 3: Grounded Generation
-Decompose the feature into INVEST-compliant user stories using the active tier:
-1. **Construct Concur Statement**:
-   - Formulate: `As a [specific persona from product.md], I want to [action], So that I can [measurable outcome]`.
-2. **Draft Exhaustive Gherkin Acceptance Criteria**:
-   - Write concrete `Given/When/Then` scenarios covering happy path, validation errors, and boundary conditions without placeholder text.
-3. **Estimate & Verify**:
-   - Assign Fibonacci story points ($1, 2, 3, 5, 8$). If points $> 8$, split the story using the SPIDR framework (`frameworks/discovery/` and `refine-user-stories`).
-4. **Persist Deliverable**:
-   - Save the user stories file to `docs/<feature-name>_user_stories.md`.
+### Stage 3: Grounded Generation (`operating_model`-Branched)
+Generate work items using `templates/user-stories/<mode>.md` (`As a [persona from product.md], I want [action], So that [outcome]`) with complete 4-way Gherkin `Given/When/Then` scenarios (`standard`/`enterprise`), adapting unit framing to `operating_model` from `.context/harness-config.yaml`:
+- **`scrum`** *(Default)*: **INVEST Sprint Stories** estimated in **Fibonacci Story Points ($1, 2, 3, 5, 8$)**; split any story $> 5$–$8$ points via SPIDR (`refine-user-stories`) and include Sprint Goal & DoD checklists.
+- **`shape-up`**: **Integrated Vertical Scopes** ([`frameworks/operations/shape-up.md`](../../frameworks/operations/shape-up.md)) bounded by the pitch's **Fixed Appetite** (`1-2 wk` or `6 wk`), tagging **Hill Chart** uphill unknowns vs. downhill execution, patched Rabbit Holes, hard No-Gos, and Gherkin `Given/When/Then` proofs per scope.
+- **`kanban`**: **Flow-Ready Work Items** ([`frameworks/operations/kanban-continuous-flow.md`](../../frameworks/operations/kanban-continuous-flow.md)) sliced to clear the team's **Service Level Expectation (SLE)** cycle-time bound, specifying Class of Service, WIP pull preconditions, and Gherkin `Given/When/Then` scenarios.
+- **`gist`**: **Step-Project Tasks ($\le 2$-week horizon)** ([`frameworks/operations/gist-planning.md`](../../frameworks/operations/gist-planning.md)) ranked by **ICE (Impact, Confidence, Ease)**, pairing Gherkin `Given/When/Then` scenarios with the metric validation gate required to unlock the next Step-Project.
+
+Save the deliverable strictly to `docs/<feature-name>_user_stories.md`.
 
 ### Stage 4: Knowledge Compounding (Write-Back)
-Capture newly established technical and operational conventions back into `.context/`:
-1. **Propose Write-Back Updates**:
-   - Summarize newly resolved API interfaces, data entities, or permission rules defined during story drafting.
-2. **Prompt for Permission**:
-   - *"Would you like me to update `.context/architecture.md` with these newly defined API endpoints/data models and log a record in `.context/decisions.md`?"*
-3. **Persist on Approval**: Update the targeted `.context/` files upon user confirmation.
+1. Summarize newly resolved API schemas, data entities, or permission rules discovered while slicing.
+2. Prompt: *"Would you like me to update `.context/architecture.md` with these API/data boundaries and stage a decision record in `.context/.inbox/` for `.context/decisions.md`?"*
+3. **Persist on Approval:** Update `.context/architecture.md` directly upon confirmation; NEVER overwrite protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) directly—stage patches via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill create-user-stories` for `/compact-context` review.
 
 ### Final Step: Verify-on-Stop Guard
-
 After writing the output Markdown artifact to disk, run:
-`python3 scripts/verify-context-gate.py --mode verify-stop --artifact <path-to-generated-file.md>`
-If `"decision": "block"` is returned, fix all flagged `[TBD]` or `TODO:` placeholders before presenting the final response to the user.
+`python3 scripts/verify-context-gate.py --mode verify-stop --artifact docs/<feature-name>_user_stories.md`
+Fix any missing Gherkin `Given/When/Then` scenarios or `[TBD]`/`TODO:` placeholders before finalizing.
 
 ---
 
 ## 🔄 Flow Handling & Suggested Next Skills
-At the end of generating user stories, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Export to Backlog via MCP)**: "Would you like to sync these stories directly to your Jira or GitHub backlog using `sync-backlog`?"
-- **Next Step 2 (Story Grooming & Readiness)**: "Would you like me to audit and groom these stories for sprint readiness using `refine-user-stories`?"
-- **Next Step 3 (Technical Documentation)**: "Would you like to generate technical API schemas and sequence diagrams using `create-documentation`?"
-- **Next Step 4 (UI Mockup)**: "Would you like to build an interactive HTML wireframe for these user stories using `create-mockup`?"
+- **Sync to Backlog (`sync-backlog`):** Push verified work items to Jira, GitHub Issues, or Linear.
+- **Refine / Docs / Mockup:** Run `refine-user-stories` (SPIDR readiness check), `create-documentation`, or `create-mockup`.

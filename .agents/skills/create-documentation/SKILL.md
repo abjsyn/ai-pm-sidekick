@@ -75,8 +75,8 @@ Capture newly documented technical interfaces and system models back into `.cont
 1. **Propose Write-Back Updates**:
    - Summarize newly documented REST endpoints, data entity schemas, or security boundaries.
 2. **Prompt for Permission**:
-   - *"Would you like me to update `.context/architecture.md` with these newly documented API endpoints and schemas, and log a release record in `.context/decisions.md`?"*
-3. **Persist on Approval**: Update the targeted `.context/` files upon user confirmation.
+   - *"Would you like me to update `.context/architecture.md` with these newly documented API endpoints and schemas, and stage a release record in `.context/.inbox/` for `.context/decisions.md`?"*
+3. **Persist on Approval**: Update `.context/architecture.md` directly upon confirmation, and NEVER overwrite protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) directly—stage patches via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill create-documentation` for `/compact-context` review.
 
 ---
 

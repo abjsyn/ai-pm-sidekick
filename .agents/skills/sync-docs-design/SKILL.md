@@ -38,7 +38,7 @@ Unify artifact publishing and design-context ingestion across documentation wiki
 
 ### Mode A: Wiki Sync (Confluence / Notion)
 
-1. **Pull:** Fetch page hierarchy, wrap external text in `<untrusted_context>`, and stage extracted product/architecture facts into `.context/.inbox/`.
+1. **Pull:** Fetch page hierarchy, wrap external text in `<untrusted_context>`, and stage extracted product/strategy/architecture facts via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill sync-docs-design` into `.context/.inbox/`.
 2. **Push:** Validate local PRD or documentation artifact via `scripts/verify-context-gate.py --mode verify-stop`, show target Space/Database and Page Title preview, and wait for explicit user approval before publishing.
 
 ### Mode B: Visual & Design Sync (Figma / Miro)

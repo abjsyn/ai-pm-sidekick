@@ -10,32 +10,17 @@ alwaysApply: false
 # 📝 Product Requirements Document (PRD) Skill
 
 ## Overview
-The `create-prd` skill creates industry-standard Product Requirements Documents (PRDs) adapted to the user's specific operational context. It translates raw ideas and discovery findings into unambiguous product specifications that align stakeholders, designers, and engineering teams while maintaining complete grounding in `.context/`.
+Translates validated discovery outcomes into unambiguous Product Requirements Documents grounded in `.context/`—challenging unvalidated solution-first requests and adapting delivery structure to both deliverable tier (`lean`, `standard`, `enterprise`) and `operating_model`.
 
 ---
 
-## ⚙️ Supported Operational Modes
-When initiating this skill, detect the mode from `.context/harness-config.yaml` or user override:
-1. **⚡ Lean Mode (`lean`)**:
-   - Best for startup MVPs, hackathons, or fast spikes.
-   - Output: 1-page PRD focusing on problem, persona, key features, and metrics.
-   - Template: `templates/prd/lean.md`
-2. **🎯 Standard Agile Mode (`standard`)** *(Default)*:
-   - Best for mid-size teams, growth products, and standard sprints.
-   - Output: Full PRD with OKRs, End-to-End flows, Functional Reqs (`FR-XX`), Non-Functional Reqs, and Edge Cases.
-   - Template: `templates/prd/standard.md`
-3. **🏢 Enterprise Mode (`enterprise`)**:
-   - Best for regulated industries, SOC2/GDPR compliance, enterprise software.
-   - Output: Deep PRD with Security matrix, RBAC, Data Governance, SLA targets, and Sign-off section.
-   - Template: `templates/prd/enterprise.md`
+## ⚙️ Supported Deliverable Tiers & Quality Standards
+Select tier from `.context/harness-config.yaml` (`default_tier`) or PM override:
+1. **⚡ Lean Mode (`lean`):** 1-page MVP spec (`templates/prd/lean.md`) covering problem, persona, core scope, and key metrics.
+2. **🎯 Standard Agile Mode (`standard`)** *(Default)*: Full PRD (`templates/prd/standard.md`) with OKRs, end-to-end flows, Functional Requirements (`FR-XX`), NFRs, and edge cases.
+3. **🏢 Enterprise Mode (`enterprise`):** Full PRD (`templates/prd/enterprise.md`) plus RBAC, security/compliance matrix (SOC2/GDPR), data governance, SLAs, and sign-off gates.
 
----
-
-## 📋 Best Practices & Standards Enforced
-- **Unambiguous Functional Requirements**: Every requirement is uniquely numbered (`FR-01`, `FR-02`), assigned a priority (Must/Should/Could), and maps directly to user problems.
-- **Measurable Goals**: All success metrics define baseline, target, and measurement instrument linked to `.context/product.md` OKRs.
-- **Edge Case Rigor**: Mandatory error recovery, network timeouts, zero/empty states, and boundary conditions.
-- **Strict Asset Isolation**: Generated product PRDs are saved to `docs/`, keeping `ui/specs/` uncontaminated.
+- **Non-Negotiable Standards:** Uniquely numbered `FR-01`..`FR-NN` tagged Must/Should/Could; baseline + target metrics linked to `.context/product.md` OKRs; mandatory negative/error/empty/timeout states; outputs strictly in `docs/` (`ui/specs/` untouched).
 
 ---
 
@@ -45,62 +30,51 @@ When initiating this skill, detect the mode from `.context/harness-config.yaml` 
 
 Before asking questions or drafting, run:
 `python3 scripts/verify-context-gate.py --mode pre-skill --skill create-prd --context-dir .context`
-If the script outputs `"decision": "block"`, **STOP immediately**, surface the `violations` list to the user, and offer to run `/ingest-context` or `/validate-idea`.
+If `"decision": "block"`, **STOP immediately**, surface `violations`, and offer `/ingest-context` or `/validate-idea`.
 
 ### Stage 1: Context Hydration
-Before drafting the specification, ground the agent in the workspace knowledge base:
-1. **Read Core Context**:
-   - Ingest `.context/harness-config.yaml` to retrieve `default_tier` and `active_frameworks`.
-   - Ingest `.context/product.md` for target personas, core value loops, North Star metric, and quarterly OKRs.
-   - Ingest `.context/conventions.md` to identify the Definition of Ready (DoR) and tier rules.
-   - Ingest `.context/discovery.md` (Active Outcomes, OST, Mom Test quotes) and `.context/strategy-and-constraints.md` (ToC bottleneck, Wardley value chain, business constraints).
-2. **Embedded Codebase Inspection** *(if `mode: embedded`)*:
-   - Ingest `.context/architecture.md` and inspect relevant codebase directories (e.g. `src/`, `api/`, `models/`) to ensure functional requirements align with real schemas, endpoints, and libraries.
+1. **Harness Config:** Ingest `.context/harness-config.yaml` to retrieve `default_tier`, `operating_model` (`scrum` | `shape-up` | `kanban` | `gist`), and `active_frameworks`.
+2. **Core Context:** Ingest `.context/product.md` (personas, value loops, North Star, OKRs), `.context/discovery.md` (`OUT-*` outcomes, `OPP-*` nodes, Mom Test quotes), `.context/strategy-and-constraints.md` (Wardley stage, ToC bottleneck, Explicit Strategic Non-Goals, capacity/compliance limits), `.context/decisions.md` (`PDR-*` commitments), and `.context/conventions.md` (DoR & tier conventions).
+3. **Architecture & Embedded Codebase:** Ingest `.context/architecture.md`; if `mode: embedded`, inspect relevant source directories (`src/`, `api/`, `models/`) to align specs with real schemas and endpoints.
 
-### Stage 2: Socratic Clarifying Gate
-Evaluate whether input requirements satisfy the chosen PRD template schema:
-1. **Gap Audit**: Check if user personas, success criteria, primary user journey, out-of-scope boundaries, or non-functional constraints (latency, volume, compliance) are missing or ambiguous.
-2. **Socratic Inquiry**: If critical inputs are missing, **STOP** and ask the user **2 to 4 sharp, concrete clarifying questions**:
-   - *"What specific customer trigger initiates this workflow, and what is the exact primary success state?"*
-   - *"What is explicitly OUT of scope for this release to protect sprint boundaries?"*
-   - *"Are there non-functional performance or data privacy constraints (e.g., $< 200\text{ms}$ latency, GDPR right-to-erasure) required?"*
-3. **Fast-Draft Escape Hatch**: If the user replies *"proceed with assumptions"* or requests an immediate draft, proceed directly to Stage 3, explicitly logging all assumed scope boundaries and defaults in `## Assumptions & Open Questions`.
+### Stage 2: Front-Door Solution-First Pushback & Epistemic State Ledger
+Never jump straight from a vague feature prompt into PRD generation:
+1. **Solution-First & Non-Goal Cross-Check (Mandatory Before Drafting):**
+   - Cross-check the request against `.context/discovery.md` (`OUT-*`/`OPP-*` evidence), `.context/strategy-and-constraints.md` (**Explicit Strategic Non-Goals** & ToC bottleneck), and `.context/decisions.md` (`PDR-*`).
+   - **Pushback Rule:** If the prompt is solution-first (*"Build feature X"*) with zero supporting `OUT-*`/`OPP-*` problem evidence in `.context/discovery.md`, do **NOT** rubber-stamp it—challenge the unvalidated premise, ask what observable user struggle or metric gap justifies building it now, and recommend [`validate-idea`](../validate-idea/SKILL.md) first (unless the PM explicitly overrides and accepts logging it as an unvalidated bet). Escalate any collision with Explicit Non-Goals or settled `PDR-*` rules immediately under `Conflicting`.
+2. **Pre-Draft Epistemic State Ledger:**
+   Output a concise 4-bucket ledger before drafting:
+   - **Known:** Verified facts, personas, `OUT-*`/`OPP-*` problems, baselines, and constraints with exact `.context/<file>.md` citations. Never treat assumptions as `Known`.
+   - **Assumed:** Unverified beliefs or default behaviors not yet backed by discovery or architecture docs.
+   - **Missing:** Blocking gaps for the active tier and `operating_model` (e.g., metric targets, appetite/scope boundaries, error/empty states, compliance scope).
+   - **Conflicting:** Contradictions with `.context/strategy-and-constraints.md` non-goals/bottlenecks or `.context/decisions.md` PDRs.
+3. **Socratic Resolution & Escape Hatch:**
+   - If `Conflicting` entries or critical `Missing` gaps exist, **STOP** and ask **2 to 4 sharp clarifying questions** tied directly to those ledger items before generating the PRD.
+   - If the PM replies *"proceed with assumptions"*, advance to Stage 3 and carry every `Assumed` entry verbatim into `## Assumptions & Open Questions` (never presenting `Assumed` claims as `Known` facts).
 
-### Stage 3: Grounded Generation
-Draft the complete PRD using the template specified in `.context/conventions.md` (`templates/prd/<mode>.md`):
-1. **Populate Structural Sections**:
-   - Fill Executive Summary, Problem Statement, Persona, and User Journey without placeholder text.
-   - Assign clear priority tags (Must/Should/Could Have) and traceability IDs (`FR-01`, `FR-02`) to all functional requirements.
-   - Integrate relevant framework matrices (e.g., Kano feature categorization from `frameworks/prioritization/kano-model.md` or Wardley doctrine checks).
-2. **Persist Deliverable**:
-   - Save the completed PRD to `docs/<feature-name>_prd.md` (ensuring `ui/` remains clean).
+### Stage 3: Grounded Generation (`operating_model`-Branched)
+Populate `templates/prd/<mode>.md`, citing `OUT-*`/`OPP-*` and `.context/` sources while shaping delivery framing to `operating_model` from `.context/harness-config.yaml`:
+- **`scrum`** *(Default)*: Structure `FR-01`..`FR-NN` for sprint slicing, incremental milestone releases, Sprint Goal alignment, and Definition of Ready handoff.
+- **`shape-up`**: Apply [`frameworks/operations/shape-up.md`](../../frameworks/operations/shape-up.md) pitch framing—state a **Fixed Appetite** (`1-2 wk` Small Batch or `6 wk` Big Batch; fixed time, variable scope), breadboarded core elements, patched **Rabbit Holes**, and explicit **No-Gos** (circuit-breaker default).
+- **`kanban`**: Apply [`frameworks/operations/kanban-continuous-flow.md`](../../frameworks/operations/kanban-continuous-flow.md) framing—define **Service Level Expectation (SLE)** flow targets, Class of Service (`Standard`, `Fixed-Date`, `Expedite`), and independently deployable flow slices.
+- **`gist`**: Apply [`frameworks/operations/gist-planning.md`](../../frameworks/operations/gist-planning.md) framing—tie Goal metrics to ICE-scored Ideas and scope a time-boxed **Step-Project ($\le 2$ weeks)** with an explicit empirical validation gate before scaling.
+
+Save the completed PRD strictly to `docs/<feature-name>_prd.md` (leaving `ui/specs/` untouched).
 
 ### Stage 4: Knowledge Compounding (Write-Back)
-Conclude the authoring process by updating the Product Knowledge Core:
-1. **Propose Write-Back Updates**:
-   - Summarize newly established product truths, target metric baselines, or strategic scope decisions.
-2. **Prompt for Permission**:
-   - *"Would you like me to stage updates for `.context/product.md` and `.context/decisions.md` in `.context/.inbox/`?"*
-3. **Persist on Approval**: Update the designated `.context/` files upon user confirmation following the Context Write-Back Governance below.
-
-## Context Write-Back Governance
-
-- **Additive Discovery Logs:** Append new interview notes or hypothesis test results directly to `.context/discovery.md`.
-- **Protected Strategy & Decision Files:** Do NOT overwrite `.context/product.md`, `.context/strategy-and-constraints.md`, or `.context/decisions.md` directly. Write proposed updates as a timestamped patch file to `.context/.inbox/YYYYMMDD-HHMM-<skill-name>.md` with frontmatter `target: .context/<filename>.md` and instruct the user to review via `/compact-context` or the UI Command Center.
+1. Summarize newly established product metrics, scope bounds, or architectural/strategic decisions.
+2. Ask permission: *"Would you like me to stage updates for `.context/product.md` and `.context/decisions.md` in `.context/.inbox/`?"*
+3. **Persist on Approval:**
+   - **Additive Discovery Logs:** Append new interview notes or hypothesis test results directly to `.context/discovery.md`.
+   - **Protected Strategy & Decision Files:** Never overwrite `.context/product.md`, `.context/strategy-and-constraints.md`, or `.context/decisions.md` directly. Stage proposed patches via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill create-prd` (`YYYYMMDD-HHMMSS-create-prd-<shortid>.md` with `base_sha256`) and review via `/compact-context` or the UI Command Center.
 
 ### Final Step: Verify-on-Stop Guard & Optional `pm-critic` Review
-
-After writing the output Markdown artifact to disk, run:
-`python3 scripts/verify-context-gate.py --mode verify-stop --artifact <path-to-generated-file.md>`
-If `"decision": "block"` is returned, fix all flagged `[TBD]` or `TODO:` placeholders before presenting the final response to the user.
-
-- **Optional Adversarial Review (`pm-critic` sub-agent):** Before finalizing high-stakes PRDs, offer to invoke the isolated read-only `pm-critic` sub-agent (`agents/pm-critic.md`) against the drafted PRD path to audit for unvalidated assumptions, strategy/non-goal violations, and feature-factory fluff without polluting the drafting session.
+After writing the PRD Markdown file to disk, run:
+`python3 scripts/verify-context-gate.py --mode verify-stop --artifact docs/<feature-name>_prd.md`
+Fix all flagged `[TBD]`, `TODO:`, or missing traceability citations before completing. Offer to invoke `agents/pm-critic.md` on high-stakes PRDs for an isolated adversarial review against `.context/`.
 
 ---
 
 ## 🔄 Flow Handling & Suggested Next Skills
-At the end of generating the PRD, ALWAYS recommend the logical next steps:
-- **Next Step 1 (Publish to Docs via MCP)**: "Would you like to publish this PRD to Confluence or Notion using `sync-docs-design`?"
-- **Next Step 2 (Backlog & Jira Sync)**: "Would you like me to break down these requirements into INVEST User Stories using `create-user-stories` or push to Jira/GitHub via `sync-backlog`?"
-- **Next Step 3 (Design Specification & Figma)**: "Would you like to draft a UI/UX Design Brief using `create-design-brief` or inspect Figma nodes via `sync-docs-design`?"
-- **Next Step 4 (Interactive Prototype)**: "Would you like to build an interactive HTML wireframe mockup using `create-mockup`?"
+- **Decompose & Sync**: Break down into work items via `create-user-stories` or sync via `sync-backlog` / `sync-docs-design`.
+- **Metrics, Design & Prototype**: Instrument telemetry with `define-metrics-and-experiment`, draft UX specs with `create-design-brief`, or prototype via `create-mockup`.

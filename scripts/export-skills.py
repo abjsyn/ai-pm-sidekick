@@ -460,6 +460,7 @@ def _sanitize_for_web(text: str) -> str:
     cleaned = re.sub(r"`frameworks/[a-z-]+/([a-z0-9-]+)\.md`", r"`\1` framework", cleaned)
     cleaned = re.sub(r"frameworks/[a-z-]+/([a-z0-9-]+)\.md", r"`\1` framework", cleaned)
     cleaned = cleaned.replace("scripts/verify-context-gate.py", "the Pre-Flight & Verify-on-Stop Checklist")
+    cleaned = cleaned.replace("scripts/manage-inbox.py", "the Context Memory Inbox workflow")
     cleaned = re.sub(r"\.\./\.\./", "", cleaned)
     cleaned = re.sub(r"`\.\./([a-z0-9-]+)/SKILL\.md`", r"`/\1`", cleaned)
     cleaned = re.sub(r"\.\./([a-z0-9-]+)/SKILL\.md", r"`/\1`", cleaned)
@@ -483,7 +484,7 @@ def _extract_skill_web_rubric(skill: dict) -> str:
             skip_section = False
         if skip_section:
             continue
-        if any(tok in s for tok in ("python3 scripts/", "verify-context-gate.py", "launch-ui.py", "setup-mcp.py")):
+        if any(tok in s for tok in ("python3 scripts/", "verify-context-gate.py", "manage-inbox.py", "launch-ui.py", "setup-mcp.py")):
             continue
         s = _sanitize_for_web(s)
         if re.match(r"^#\s+", s):
@@ -630,6 +631,7 @@ def export_root_routers(skills, frameworks):
 
 - **Progressive Disclosure:** Load full skill instructions on demand from `.agents/skills/<name>/SKILL.md` when a skill is invoked or matching `paths` are touched.
 - **Mechanical Verification Gates:** Run `python3 scripts/verify-context-gate.py --mode pre-skill --skill <name> --context-dir .context` before definition skills, and `--mode verify-stop --artifact <file>` before completing artifacts.
+- **Memory Inbox Governance:** Never overwrite protected `.context/product.md`, `.context/strategy-and-constraints.md`, or `.context/decisions.md` directly; stage updates via `python3 scripts/manage-inbox.py stage` and merge after review via `/compact-context`.
 - **Asset Isolation:** User product deliverables belong strictly in `docs/` and `mockups/`. Never read or modify `ui/` as user product specs.
 
 ## Available Skills Catalog ({len(skills)} Skills)

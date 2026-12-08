@@ -411,31 +411,55 @@
     let currentSkillId = 'create-prd';
     let sidebarExpanded = true;
 
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     // Populated dynamically from dist/harness-manifest.json or fallback catalog
     let SKILL_DETAILS = {
-      'create-prd': { name: 'PRD Generator', icon: 'description', color: 'text-amber-500', category: 'specification', description: 'Generates comprehensive PRDs across Lean, Agile, and Enterprise tiers.' },
-      'create-user-stories': { name: 'INVEST User Stories', icon: 'splitscreen', color: 'text-blue-400', category: 'specification', description: 'Generates INVEST user stories with Gherkin BDD criteria.' },
-      'refine-user-stories': { name: 'Story Refinement & SPIDR', icon: 'tune', color: 'text-blue-400', category: 'specification', description: 'Refines user stories, applies SPIDR splitting, and calculates readiness score.' },
-      'create-mockup': { name: 'HTML Wireframe & Prototype', icon: 'web', color: 'text-teal-400', category: 'specification', description: 'Generates interactive UI wireframes and prototypes.' },
-      'create-design-brief': { name: 'UI/UX Design Brief', icon: 'palette', color: 'text-teal-400', category: 'specification', description: 'Creates UI/UX design briefs with WCAG accessibility guidelines.' },
-      'create-documentation': { name: 'Technical & User Docs', icon: 'menu_book', color: 'text-zinc-400', category: 'specification', description: 'Generates OpenAPI specs, Mermaid diagrams, and user guides.' },
-      'brainstorm': { name: 'Opportunity Brainstorm', icon: 'psychology_alt', color: 'text-amber-500', category: 'ideation', description: 'Structured brainstorming with SCAMPER, HMW, and 6 Hats.' },
-      'validate-idea': { name: 'Idea & Hypothesis Validator', icon: 'fact_check', color: 'text-red-400', category: 'ideation', description: 'Validates product ideas with Strategyzer 4-Risk and Mom Test.' },
-      'ingest-context': { name: 'Context Ingestion Router', icon: 'input', color: 'text-purple-400', category: 'knowledge', description: 'Ingests raw notes and routes structured facts to .context/.' },
-      'compact-context': { name: 'Context Inbox & Compaction (/compact-context)', icon: 'compress', color: 'text-emerald-400', category: 'knowledge', description: 'Merges staged .context/.inbox/ patches and compacts bloated context files.' },
-      'apply-framework': { name: 'Modular Framework Runner', icon: 'hub', color: 'text-indigo-400', category: 'knowledge', description: 'Runs strategic, discovery, and prioritization frameworks.' },
-      'connect-mcp': { name: 'MCP Integration Manager', icon: 'cable', color: 'text-emerald-400', category: 'sync', description: 'Manages MCP connections across PM tools.' },
-      'sync-backlog': { name: 'Sync Backlog (/sync-backlog — Jira & GitHub Issues)', icon: 'task_alt', color: 'text-blue-500', category: 'sync', description: 'Pushes and pulls epics, user stories, and sprint status with Jira or GitHub Issues.' },
-      'sync-docs-design': { name: 'Sync Docs & Design (/sync-docs-design — Confluence, Notion, Figma & Miro)', icon: 'library_books', color: 'text-violet-400', category: 'sync', description: 'Synchronizes PRDs, docs, and design briefs with Confluence, Notion, Figma, and Miro.' },
-      'gui-run': { name: 'PM Command Center GUI', icon: 'open_in_browser', color: 'text-amber-500', category: 'gui', description: 'Launches the local PM Command Center web GUI.' }
+      "analyze-competitor": {"name": "Competitor Analysis & Battlecard", "icon": "compare_arrows", "color": "text-purple-400", "category": "strategy", "description": "Takes competitor URLs, release notes, or positioning dumps, compares them against .context/ product specs, and outputs a feature parity matrix, differentiation gaps, and a 1-page Sales/PM battlecard."},
+      "apply-framework": {"name": "Modular Framework Runner", "icon": "hub", "color": "text-indigo-400", "category": "knowledge", "description": "Executes modular strategic, discovery, or prioritization frameworks from frameworks/ over an idea, backlog, or PRD, and synchronizes results back to .context/."},
+      "audit-spec": {"name": "Spec Auditor & Pre-Mortem Critique", "icon": "fact_check", "color": "text-rose-400", "category": "specification", "description": "Audits draft PRDs and User Stories against .context/ single source of truth, flagging scope creep, missing edge cases, unvalidated assumptions, and architectural conflicts."},
+      "brainstorm": {"name": "Opportunity Brainstorm", "icon": "psychology_alt", "color": "text-amber-500", "category": "ideation", "description": "Facilitates structured product & feature brainstorming using SCAMPER, How Might We (HMW), 6 Thinking Hats, and Value vs. Effort matrix."},
+      "compact-context": {"name": "Compact Context & Memory Inbox", "icon": "compress", "color": "text-emerald-400", "category": "knowledge", "description": "Merges staged .context/.inbox/ patches with SHA-256 conflict detection after human review and compacts over-budget .context/*.md files while preserving per-file schemas and immutable decisions."},
+      "connect-mcp": {"name": "MCP Integration Manager", "icon": "cable", "color": "text-emerald-400", "category": "sync", "description": "Establishes, tests, and manages Model Context Protocol (MCP) integrations for external PM tools: Atlassian (Jira & Confluence), Linear, GitHub Issues, Figma, Miro, Notion, and Google Stitch across AGY, Claude Code, and Cursor IDEs."},
+      "create-design-brief": {"name": "UI/UX Design Brief", "icon": "palette", "color": "text-teal-400", "category": "specification", "description": "Creates comprehensive UI/UX Design Briefs including design objectives, user context, step-by-step user flows, component specs, WCAG 2.1 AA accessibility guidelines, and Figma handoff criteria."},
+      "create-documentation": {"name": "Technical & User Docs", "icon": "menu_book", "color": "text-zinc-400", "category": "specification", "description": "Generates dual-purpose technical and end-user documentation. Produces API schemas (OpenAPI format), Mermaid sequence diagrams, architecture specs, and step-by-step end-user manuals."},
+      "create-mockup": {"name": "HTML Wireframe & Prototype", "icon": "web", "color": "text-teal-400", "category": "specification", "description": "Generates clickable, interactive UI mockups and prototypes as self-contained HTML files styled with Tailwind CSS, supporting interactive tabs, modals, forms, and responsive device views."},
+      "create-prd": {"name": "PRD Generator", "icon": "description", "color": "text-amber-500", "category": "specification", "description": "Generates comprehensive Product Requirements Documents (PRDs) across 3 modes: Lean (Startup/MVP), Standard Agile (Growth/Mid-size), and Enterprise (Compliance/Scale)."},
+      "create-roadmap": {"name": "Outcome Roadmap Generator", "icon": "timeline", "color": "text-indigo-400", "category": "strategy", "description": "Transforms BACKLOG.md, .context/discovery.md, and prioritization scores into a stakeholder-ready Now / Next / Later or Quarterly OKR Outcome Roadmap."},
+      "create-stakeholder-update": {"name": "Stakeholder Update & Release Notes", "icon": "campaign", "color": "text-sky-400", "category": "communication", "description": "Synthesizes recent changes in BACKLOG.md, .context/decisions.md, and docs/ into tailored communications: Executive Weekly Digest, Engineering/Cross-Functional Update, or Customer-Facing Release Notes."},
+      "create-user-stories": {"name": "INVEST User Stories", "icon": "splitscreen", "color": "text-blue-400", "category": "specification", "description": "Generates user stories adhering to INVEST criteria, Concur format (As a/I want/So that), Gherkin Given-When-Then Acceptance Criteria, Fibonacci story points, and Definition of Done across Lean, Standard Agile, and Enterprise modes."},
+      "define-metrics-and-experiment": {"name": "Metrics & Experiment Plan", "icon": "query_stats", "color": "text-emerald-400", "category": "specification", "description": "Defines feature success metrics (North Star, Primary, Guardrail), event tracking taxonomy (events + properties), and A/B test or rollout hypotheses before engineering begins building."},
+      "evaluate-launch": {"name": "Post-Launch Retrospective", "icon": "published_with_changes", "color": "text-cyan-400", "category": "operations", "description": "Evaluates post-launch performance data against the PRD's original success metrics, logs whether the bet succeeded/failed/iterated, and stages lessons learned via .context/.inbox/ for .context/decisions.md."},
+      "gui-run": {"name": "PM Command Center GUI", "icon": "open_in_browser", "color": "text-amber-500", "category": "gui", "description": "Launches the PM Command Center visual web application (GUI) locally on port 3000 and automatically opens it in your default web browser."},
+      "ingest-context": {"name": "Context Ingestion Router", "icon": "input", "color": "text-purple-400", "category": "knowledge", "description": "Ingests raw unstructured inputs (meeting notes, customer interview transcripts, Slack dumps, existing PRDs, codebase READMEs, or MCP pages) and routes structured updates into .context/ product knowledge files."},
+      "plan-launch": {"name": "GTM Launch Plan", "icon": "rocket_launch", "color": "text-amber-500", "category": "operations", "description": "Generates a tiered launch plan (Tier 1 Major, Tier 2 Standard, Tier 3 Silent) from a PRD, including positioning messaging, internal enablement FAQs, rollout checklists, and rollback triggers."},
+      "prep-meeting": {"name": "Meeting Prep & Defense Brief", "icon": "forum", "color": "text-blue-400", "category": "communication", "description": "Prepares a 1-page briefing doc before a tough stakeholder review, board meeting, or customer call, pulling past decisions, anticipated objections, trade-off options, and talking points."},
+      "prepare-user-interview": {"name": "User Interview Script & Guide", "icon": "record_voice_over", "color": "text-teal-400", "category": "discovery", "description": "Generates non-leading Mom Test interview guides, screener questions, and assumption probes tailored to a specific target persona and hypothesis before user discovery sessions."},
+      "recommend-framework": {"name": "Framework Dispatcher", "icon": "auto_awesome", "color": "text-emerald-400", "category": "knowledge", "description": "Diagnoses PM bottlenecks, uncertainty, or prioritization challenges, recommends the optimal framework & skill with a lightweight alternative and anti-pattern warning, and guides execution."},
+      "refine-user-stories": {"name": "Story Refinement & SPIDR", "icon": "tune", "color": "text-blue-400", "category": "specification", "description": "Grooms and refines existing user stories. Detects ambiguity, splits large stories using the SPIDR framework, adds missing Gherkin edge cases, and calculates a Grooming Readiness Score (0-100%)."},
+      "sync-backlog": {"name": "Sync Delivery Backlog (Jira, GitHub & Linear)", "icon": "task_alt", "color": "text-blue-500", "category": "sync", "description": "Pushes and pulls epics, user stories, cycles, acceptance criteria, and triage queues between local PM artifacts and issue trackers (Jira, GitHub Issues, or Linear) via MCP."},
+      "sync-docs-design": {"name": "Sync Docs & Design (Confluence, Notion, Figma, Miro)", "icon": "library_books", "color": "text-violet-400", "category": "sync", "description": "Synchronizes PRDs, documentation, discovery maps, and design briefs with knowledge bases (Confluence, Notion) and visual collaboration tools (Figma, Miro) via MCP."},
+      "triage-feedback": {"name": "Customer Feedback Triage", "icon": "mark_email_unread", "color": "text-yellow-400", "category": "discovery", "description": "Batch-processes raw customer feedback, support tickets, NPS verbatims, or sales call notes, clustering them by frequency and severity, and mapping them to opportunities in .context/discovery.md."},
+      "validate-idea": {"name": "Idea & Hypothesis Validator", "icon": "fact_check", "color": "text-red-400", "category": "ideation", "description": "Validates product ideas, feature concepts, and business hypotheses using Strategyzer 4-Risk Analysis, Osterwalder's 44-Experiment Selector, The Mom Test customer interview framework, TAM/SAM/SOM market sizing, and Pre-mortem risk identification."}
     };
 
     const CATEGORY_META = {
-      'ideation': { title: 'Ideation & Validation', order: 1 },
-      'specification': { title: 'Specifications & Delivery', order: 2 },
-      'knowledge': { title: 'Knowledge & Context', order: 3 },
-      'sync': { title: 'External Sync (MCP)', order: 4 },
-      'gui': { title: 'GUI & Workspace', order: 5 }
+      'strategy': { title: 'Strategy & Roadmapping', order: 1 },
+      'discovery': { title: 'Continuous Discovery', order: 2 },
+      'ideation': { title: 'Ideation & Validation', order: 3 },
+      'specification': { title: 'Specifications & Delivery', order: 4 },
+      'operations': { title: 'Launch & Operations', order: 5 },
+      'communication': { title: 'Stakeholder Comms', order: 6 },
+      'knowledge': { title: 'Knowledge & Context', order: 7 },
+      'sync': { title: 'External Sync (MCP)', order: 8 },
+      'gui': { title: 'GUI & Workspace', order: 9 }
     };
 
     async function loadHarnessManifest() {
@@ -497,23 +521,30 @@
         grouped[cat].push({ id, ...skill });
       });
 
+      const knownCats = Object.keys(CATEGORY_META).sort(
+        (a, b) => (CATEGORY_META[a].order || 999) - (CATEGORY_META[b].order || 999)
+      );
+      const unknownCats = Object.keys(grouped).filter(cat => !CATEGORY_META[cat]).sort();
+      const orderedCats = [...knownCats, ...unknownCats];
+
       let html = '';
-      Object.keys(CATEGORY_META).forEach(cat => {
+      orderedCats.forEach(cat => {
         const skillsInCat = grouped[cat] || [];
         if (skillsInCat.length === 0) return;
 
-        const catInfo = CATEGORY_META[cat];
+        const catTitle = (CATEGORY_META[cat] && CATEGORY_META[cat].title)
+          || cat.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
         html += `
           <div class="space-y-1">
-            <div class="px-2 text-[10px] font-mono text-zinc-500 uppercase tracking-wider font-semibold sidebar-label">${catInfo.title}</div>
+            <div class="px-2 text-[10px] font-mono text-zinc-500 uppercase tracking-wider font-semibold sidebar-label">${escapeHtml(catTitle)}</div>
             ${skillsInCat.map(s => `
-              <div data-skill-id="${s.id}" class="sidebar-skill-item w-full p-2 rounded-lg hover:bg-[#26272e] text-zinc-300 hover:text-zinc-100 flex items-center justify-between transition-colors group cursor-pointer" onclick="triggerSkillFromSidepanel('${s.id}', '${s.name.replace(/'/g, "\\'")}')">
+              <div data-skill-id="${escapeHtml(s.id)}" class="sidebar-skill-item w-full p-2 rounded-lg hover:bg-[#26272e] text-zinc-300 hover:text-zinc-100 flex items-center justify-between transition-colors group cursor-pointer" onclick="triggerSkillFromSidepanel('${escapeHtml(s.id)}', '${escapeHtml(s.name)}')">
                 <div class="flex items-center gap-2.5 truncate">
-                  <span class="material-symbols-outlined text-[18px] ${s.color} shrink-0">${s.icon}</span>
-                  <span class="text-[13px] font-medium truncate sidebar-label">${s.name}</span>
+                  <span class="material-symbols-outlined text-[18px] ${escapeHtml(s.color)} shrink-0">${escapeHtml(s.icon)}</span>
+                  <span class="text-[13px] font-medium truncate sidebar-label">${escapeHtml(s.name)}</span>
                 </div>
-                <button onclick="toggleFavorite('${s.id}', event)" title="Pin to Favorites" class="opacity-40 group-hover:opacity-100 hover:scale-110 transition-all p-0.5 text-zinc-400 hover:text-amber-400">
-                  <span class="material-symbols-outlined text-[16px]" id="fav-icon-${s.id}">star_outline</span>
+                <button onclick="toggleFavorite('${escapeHtml(s.id)}', event)" title="Pin to Favorites" class="opacity-40 group-hover:opacity-100 hover:scale-110 transition-all p-0.5 text-zinc-400 hover:text-amber-400">
+                  <span class="material-symbols-outlined text-[16px]" id="fav-icon-${escapeHtml(s.id)}">star_outline</span>
                 </button>
               </div>
             `).join('')}

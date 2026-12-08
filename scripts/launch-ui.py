@@ -15,6 +15,7 @@ import re
 import hmac
 import secrets
 import argparse
+import importlib.util
 import shutil
 import subprocess
 import webbrowser
@@ -45,6 +46,39 @@ CURRENT_HOST = "127.0.0.1"
 CURRENT_PORT = 3000
 SESSION_TOKEN = secrets.token_urlsafe(32)
 ALLOW_UNSAFE_CLI_EXEC = False
+_INBOX_MANAGER = None
+
+
+def _get_inbox_manager():
+    """Loads scripts/manage-inbox.py deterministically as an internal helper module."""
+    global _INBOX_MANAGER
+    if _INBOX_MANAGER is None:
+        spec = importlib.util.spec_from_file_location("manage_inbox", ROOT_DIR / "scripts" / "manage-inbox.py")
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Unable to load scripts/manage-inbox.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _INBOX_MANAGER = mod
+    return _INBOX_MANAGER
+
+
+def resolve_skill_template(skill_id: str, tier: str = "standard"):
+    """Resolves explicit skill-to-template mappings without cross-domain globbing."""
+    sid = str(skill_id or "").strip()
+    t = str(tier or "standard").strip().lower()
+    safe_tier = t if t in ("lean", "standard", "enterprise") else "standard"
+
+    template_map = {
+        "create-prd": TEMPLATES_DIR / "prd" / f"{safe_tier}.md",
+        "create-user-stories": TEMPLATES_DIR / "user-stories" / f"{safe_tier}.md",
+        "refine-user-stories": TEMPLATES_DIR / "user-stories" / f"{safe_tier}.md",
+        "create-design-brief": TEMPLATES_DIR / "design" / "design-brief.md",
+        "validate-idea": TEMPLATES_DIR / "validation" / "idea-validation.md",
+    }
+    candidate = template_map.get(sid)
+    if candidate is not None and candidate.is_file():
+        return candidate
+    return None
 
 PLACEHOLDER_TOKENS = (
     "your_atlassian_api_token_here",
@@ -546,7 +580,11 @@ def get_context_overview():
                 has_h1 = bool(re.search(r"^#\s+", content, re.MULTILINE))
                 has_h2 = len(re.findall(r"^##\s+", content, re.MULTILINE)) >= 2
                 score = min(100, int((words / 350.0) * 50) + (30 if has_h1 else 0) + (20 if has_h2 else 0))
-                if score >= 80:
+                if re.search(r"CONTEXT_STATUS:\s*UNINITIALIZED", content, re.IGNORECASE):
+                    score = min(score, 15)
+                    status = "Needs Hydration"
+                    color = "red"
+                elif score >= 80:
                     status = "Complete"
                     color = "emerald"
                 elif score >= 50:
@@ -579,12 +617,22 @@ def get_context_overview():
             }
             
     mcp_status = get_mcp_status()
-    
+    inbox_patches = []
+    try:
+        inbox_patches = _get_inbox_manager().list_patches(CONTEXT_DIR)
+    except Exception:
+        inbox_patches = []
+    stale_inbox_count = sum(1 for p in inbox_patches if p.get("stale"))
+
     return {
         "config": config,
         "files": files,
         "files_list": list(files.values()),
         "mcp_status": mcp_status,
+        "inbox": {
+            "pending_count": len(inbox_patches),
+            "stale_count": stale_inbox_count,
+        },
         "summary": {
             "total_files": len(files),
             "total_words": sum(f["words"] for f in files.values()),
@@ -865,15 +913,13 @@ def compile_prompt_payload(data):
             fw_text = fw_path.read_text(encoding="utf-8")
             framework_info = f"\n\n### 🗺️ Active Thinking Lens: Framework `{framework_id}`\n{fw_text}"
 
-    # 3. Read Template Guidelines (if available)
+    # 3. Read Skill-Specific Template Guidelines (explicit mapping; never cross-domain globbing)
     template_info = ""
-    tpl_file = ROOT_DIR / "templates" / f"{tier}.md"
-    if not tpl_file.exists():
-        for tpl in (ROOT_DIR / "templates").glob(f"**/{tier}.md"):
-            tpl_file = tpl
-            break
-    if tpl_file.exists():
-        template_info = f"\n\n### 📐 Artifact Tier Template Guidelines (`{tier.upper()}`)\n{tpl_file.read_text(encoding='utf-8')}"
+    tpl_file = resolve_skill_template(skill_id, tier)
+    template_rel_path = None
+    if tpl_file is not None:
+        template_rel_path = str(tpl_file.relative_to(ROOT_DIR))
+        template_info = f"\n\n### 📐 Artifact Tier Template Guidelines (`{tier.upper()}` — `{template_rel_path}`)\n{tpl_file.read_text(encoding='utf-8')}"
 
     # 4. Hydrate Context Files
     hydrated_context_blocks = []
@@ -904,6 +950,7 @@ You operate within a local product repository with strict context isolation.
 2. Zero Context Contamination: Internal UI files in ui/ are quarantined. Only generate user-facing product deliverables for docs/ or mockups/.
 3. Tier Adherence: Produce deliverables strictly matching the active tier ({tier.upper()}).
 4. INVEST & Gherkin Standard: User stories must satisfy INVEST criteria and include Gherkin Given-When-Then BDD scenarios.
+5. Memory Inbox Governance: Never overwrite protected `.context/product.md`, `.context/strategy-and-constraints.md`, or `.context/decisions.md` directly; propose updates as staged `.context/.inbox/` patches for human review.
 
 ### 🛠️ Active Skill Instructions: `{skill_name}`
 {skill_body}
@@ -962,9 +1009,9 @@ Adhere to INVEST criteria, Gherkin BDD scenarios, and concrete acceptance criter
 At the very end of your response, output a distinct section formatted as:
 ---
 ## 🧠 Proposed Compounding Knowledge Write-Back
-- **New Decision**: (Specific decision to record in `.context/decisions.md`)
-- **Discovery Insight**: (Customer or market discovery to record in `.context/discovery.md`)
-- **Architecture Rule**: (Technical constraint to record in `.context/architecture.md`)
+- **Staged Protected Patch (`.context/.inbox/`)**: (Proposed update for `.context/decisions.md`, `.context/product.md`, or `.context/strategy-and-constraints.md` — staged in `.context/.inbox/` via `scripts/manage-inbox.py stage`, never overwritten directly)
+- **Discovery Insight (`.context/discovery.md`)**: (Verified customer or market evidence to append to `.context/discovery.md`)
+- **Architecture / Convention Rule (`.context/architecture.md` / `.context/conventions.md`)**: (Technical constraint or team convention to append after confirmation)
 """
 
     full_bundle = f"""# 🚀 AI PM Sidekick Hydrated Prompt Bundle
@@ -984,6 +1031,7 @@ At the very end of your response, output a distinct section formatted as:
         "skill_id": skill_id,
         "skill_name": skill_name,
         "tier": tier,
+        "template_path": template_rel_path,
         "framework_id": framework_id,
         "stage": stage,
         "system_prompt": system_prompt,
@@ -1278,6 +1326,8 @@ def execute_ai_call(data):
                 "stage": "generate",
                 "engine": active_engine_name,
                 "provider": active_engine_name,
+                "artifact": artifact_content,
+                "write_back": write_back_snippet,
                 "artifact_content": artifact_content,
                 "write_back_snippet": write_back_snippet,
                 "raw_text": response_text
@@ -1365,25 +1415,69 @@ def get_env_status():
     }
 
 def append_context_entry(data):
-    target_file = data.get("target_file", "decisions.md")
-    entry = data.get("entry", "").strip()
+    raw_target = str(data.get("target_file", "decisions.md") or "").strip().replace("\\", "/")
+    if raw_target.startswith(".context/"):
+        raw_target = raw_target[len(".context/"):]
+    entry = str(data.get("entry", "") or "").strip()
     if not entry:
         return {"error": "Entry content cannot be empty"}
-    if target_file not in ("decisions.md", "discovery.md", "strategy-and-constraints.md"):
-        return {"error": "Target file must be decisions.md, discovery.md, or strategy-and-constraints.md"}
-    
-    tf = CONTEXT_DIR / target_file
+
+    allowed_files = (
+        "product.md",
+        "discovery.md",
+        "strategy-and-constraints.md",
+        "architecture.md",
+        "conventions.md",
+        "decisions.md",
+    )
+    if raw_target not in allowed_files:
+        return {"error": f"Target file must be one of: {', '.join(allowed_files)}"}
+
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-    header = f"\n\n### 💡 Session Entry ({now_str})\n"
-    new_text = header + entry + "\n"
-    
+    if entry.lstrip().startswith("### "):
+        formatted_entry = entry
+    else:
+        formatted_entry = f"### 💡 Session Entry ({now_str})\n{entry}"
+
+    norm_target = f".context/{raw_target}"
+    inbox_mgr = _get_inbox_manager()
+    gov_cfg = inbox_mgr.load_governance_config(CONTEXT_DIR)
+    protected_set = set(gov_cfg.get("protected_files", inbox_mgr.PROTECTED_TARGETS))
+
+    if gov_cfg.get("mode", "inbox") == "inbox" and norm_target in protected_set:
+        target_section = str(data.get("target_section", "") or "").strip()
+        if not target_section and raw_target == "decisions.md":
+            target_section = "## 📚 Product Decision Records (PDRs)"
+        staged = inbox_mgr.stage_patch(
+            CONTEXT_DIR,
+            target=norm_target,
+            content=formatted_entry,
+            skill=str(data.get("skill") or "ui-quick-append"),
+            target_section=target_section,
+            summary=str(data.get("summary", "") or ""),
+        )
+        return {
+            "success": True,
+            "staged": True,
+            "patch_id": staged["patch_id"],
+            "target": norm_target,
+            "message": f"Staged patch {staged['patch_id']} in .context/.inbox/ for {norm_target} (awaiting approval).",
+        }
+
+    tf = CONTEXT_DIR / raw_target
+    new_text = f"\n\n{formatted_entry}\n"
     if tf.exists():
         existing = tf.read_text(encoding="utf-8")
         tf.write_text(existing.rstrip() + new_text, encoding="utf-8")
     else:
-        tf.write_text(f"# {target_file}\n" + new_text, encoding="utf-8")
-        
-    return {"success": True, "message": f"Successfully appended entry to .context/{target_file}"}
+        tf.write_text(f"# {raw_target}\n" + new_text, encoding="utf-8")
+
+    return {
+        "success": True,
+        "staged": False,
+        "target": norm_target,
+        "message": f"Successfully appended entry to {norm_target}",
+    }
 
 def _build_csrf_head_snippet(token: str) -> str:
     return (
@@ -1557,6 +1651,22 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
                 data["version"] = get_git_version()
                 return self.send_json(data)
             return self.send_json({"error": "Manifest not found. Run scripts/export-skills.py first."}, status=404)
+
+        if path == "/api/inbox":
+            try:
+                inbox_mgr = _get_inbox_manager()
+                patches = inbox_mgr.list_patches(CONTEXT_DIR)
+                ctx_status = inbox_mgr.get_context_status(CONTEXT_DIR)
+                stale_count = sum(1 for p in patches if p.get("stale"))
+                return self.send_json({
+                    "count": len(patches),
+                    "stale_count": stale_count,
+                    "governance_mode": ctx_status.get("governance_mode", "inbox"),
+                    "patches": patches,
+                    "context_status": ctx_status,
+                })
+            except Exception as e:
+                return self.send_json({"error": str(e)}, status=500)
 
         if path == "/api/context":
             return self.send_json(get_context_overview())
@@ -1762,7 +1872,39 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
         if path == "/api/context-append":
             try:
                 res = append_context_entry(data)
-                return self.send_json(res)
+                status_code = 400 if "error" in res else 200
+                return self.send_json(res, status=status_code)
+            except Exception as e:
+                return self.send_json({"error": str(e)}, status=500)
+
+        if path == "/api/inbox/apply":
+            try:
+                inbox_mgr = _get_inbox_manager()
+                patch_id = str(data.get("patch_id") or data.get("patch") or "").strip()
+                force = bool(data.get("force", False))
+                res = inbox_mgr.apply_patch(CONTEXT_DIR, patch_id, force=force)
+                if not res.get("ok"):
+                    return self.send_json(res, status=409)
+                remaining = len(inbox_mgr.list_patches(CONTEXT_DIR))
+                return self.send_json({"success": True, **res, "remaining_count": remaining})
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, status=400)
+            except FileNotFoundError as e:
+                return self.send_json({"error": str(e)}, status=404)
+            except Exception as e:
+                return self.send_json({"error": str(e)}, status=500)
+
+        if path == "/api/inbox/discard":
+            try:
+                inbox_mgr = _get_inbox_manager()
+                patch_id = str(data.get("patch_id") or data.get("patch") or "").strip()
+                res = inbox_mgr.discard_patch(CONTEXT_DIR, patch_id)
+                remaining = len(inbox_mgr.list_patches(CONTEXT_DIR))
+                return self.send_json({"success": True, **res, "remaining_count": remaining})
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, status=400)
+            except FileNotFoundError as e:
+                return self.send_json({"error": str(e)}, status=404)
             except Exception as e:
                 return self.send_json({"error": str(e)}, status=500)
 
@@ -1825,16 +1967,10 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             requirements = data.get("requirements", "High priority feature requirements.")
             today_str = datetime.now().strftime("%Y-%m-%d")
 
-            # Determine template file
-            template_path = TEMPLATES_DIR / "prd" / f"{mode}.md"
-            if "story" in skill:
-                template_path = TEMPLATES_DIR / "user-stories" / f"{mode}.md"
-            elif "design" in skill:
-                template_path = TEMPLATES_DIR / "design" / "design-brief.md"
-            elif "validate" in skill:
-                template_path = TEMPLATES_DIR / "validation" / "idea-validation.md"
+            # Determine skill-specific template file
+            template_path = resolve_skill_template(skill, mode)
 
-            if template_path.exists():
+            if template_path is not None:
                 template_content = template_path.read_text(encoding="utf-8")
             else:
                 template_content = f"# 🎯 {feature_name} — {skill.upper()}\n\n**Author:** {persona} | **Date:** {today_str}\n\n## Requirements\n{requirements}\n"

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "v0.1.0",
-  "generated_at": "2026-12-08T00:21:43.842087",
+  "generated_at": "2026-12-08T09:23:21.227133",
   "skills": [
     {
       "id": "analyze-competitor",
@@ -110,7 +110,7 @@
       "id": "compact-context",
       "name": "Compact Context & Memory Inbox",
       "category": "knowledge",
-      "description": "Merges staged .context/.inbox/ patches after human review and compacts bloated .context/*.md files using Anchored Incremental Summarization without losing foundational decisions.",
+      "description": "Merges staged .context/.inbox/ patches with SHA-256 conflict detection after human review and compacts over-budget .context/*.md files while preserving per-file schemas and immutable decisions.",
       "paths": [
         ".context/*.md",
         ".context/.inbox/*.md"
@@ -359,7 +359,7 @@
       "id": "evaluate-launch",
       "name": "Post-Launch Retrospective",
       "category": "operations",
-      "description": "Evaluates post-launch performance data against the PRD's original success metrics, logs whether the bet succeeded/failed/iterated, and writes lessons learned back to .context/decisions.md.",
+      "description": "Evaluates post-launch performance data against the PRD's original success metrics, logs whether the bet succeeded/failed/iterated, and stages lessons learned via .context/.inbox/ for .context/decisions.md.",
       "paths": [
         ".context/*.md",
         "docs/**/*.md"

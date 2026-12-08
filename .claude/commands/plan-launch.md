@@ -35,7 +35,7 @@ Generate the launch plan using this structure:
 
 ### Stage 4: Knowledge Compounding & `.inbox/` Governance
 1. Save launch plan to `docs/gtm/launch_plan_[feature].md`.
-2. **Protected Write-Back:** Stage launch dates, positioning copy, and rollback triggers in `.context/.inbox/` for [`.context/decisions.md`](../../.context/decisions.md).
+2. **Protected Write-Back:** Stage launch dates, positioning copy, and rollback triggers for [`.context/decisions.md`](../../.context/decisions.md) via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill plan-launch`.
 
 ## 🔄 Suggested Next Skills
 - `create-stakeholder-update` (release notes) · `apply-framework` (`pre-mortem-tigers`) · `evaluate-launch` (post-launch retro)

@@ -523,6 +523,7 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
     hardcoded_paths: list[str] = []
     broken_links: list[str] = []
     stale_refs: list[str] = []
+    inbox_governance: list[str] = []
 
     # 1. Canonical skills vs compiled targets
     canonical_skills = {sf.parent.name: sf for sf in sorted((root / "skills").glob("*/SKILL.md"))}
@@ -672,7 +673,38 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
             if not target_p.exists():
                 broken_links.append(f"{rel_mf} -> {url}")
 
-    total_violations = len(export_drift) + len(hardcoded_paths) + len(broken_links) + len(stale_refs)
+    # 4. Check .inbox/ governance & collision-safe naming across skills, agents, README & initializer
+    direct_write_re = re.compile(
+        r"\b(?:write|writes|overwrite|update|append|log|record|archive|save)\b"
+        r"[^\n]*\.context/(?:product|strategy-and-constraints|decisions)\.md",
+        re.IGNORECASE,
+    )
+    safe_guard_re = re.compile(
+        r"(?:\.inbox|manage-inbox\.py|\bnever\b|\bdo not\b|\bdon't\b|\bstag(?:e|ed|ing)\b|\bpatch(?:es)?\b)",
+        re.IGNORECASE,
+    )
+    legacy_inbox_re = re.compile(r"\.inbox/YYYYMMDD-HHMM-(?!SS)")
+
+    gov_targets = [
+        *sorted((root / "skills").glob("*/SKILL.md")),
+        *sorted((root / "agents").glob("*.md")),
+        root / ".context" / ".inbox" / "README.md",
+        root / "scripts" / "init-workspace.py",
+    ]
+    for gf in gov_targets:
+        if not gf.is_file():
+            continue
+        rel_gf = str(gf.relative_to(root))
+        lines = gf.read_text(encoding="utf-8").splitlines()
+        check_direct = gf.parent.parent.name == "skills" and gf.parent.name != "compact-context"
+        check_direct = check_direct or gf.parent.name == "agents"
+        for idx, line in enumerate(lines, 1):
+            if check_direct and direct_write_re.search(line) and not safe_guard_re.search(line):
+                inbox_governance.append(f"{rel_gf}:{idx} (direct write to protected file)")
+            if legacy_inbox_re.search(line):
+                inbox_governance.append(f"{rel_gf}:{idx} (legacy YYYYMMDD-HHMM- inbox pattern)")
+
+    total_violations = len(export_drift) + len(hardcoded_paths) + len(broken_links) + len(stale_refs) + len(inbox_governance)
     report = {
         "decision": "allow" if total_violations == 0 else "block",
         "total_violations": total_violations,
@@ -681,12 +713,14 @@ def check_repo_integrity(repo_root: pathlib.Path) -> int:
             "hardcoded_paths": len(hardcoded_paths),
             "broken_links": len(broken_links),
             "stale_skill_refs": len(stale_refs),
+            "inbox_governance": len(inbox_governance),
         },
         "samples": {
             "export_parity": export_drift[:15],
             "hardcoded_paths": hardcoded_paths[:15],
             "broken_links": broken_links[:15],
             "stale_skill_refs": stale_refs[:15],
+            "inbox_governance": inbox_governance[:15],
         },
     }
     print(json.dumps(report, indent=2))

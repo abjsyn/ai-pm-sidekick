@@ -51,7 +51,7 @@ Generate the measurement plan using this structure:
 
 ### Stage 4: Knowledge Compounding & `.inbox/` Governance
 1. Save to `docs/specs/metrics_[feature].md` (or embed in the active PRD in `docs/`).
-2. **Protected Write-Back:** Stage newly established metric baselines and OKR targets in `.context/.inbox/` for [`.context/product.md`](../../.context/product.md).
+2. **Protected Write-Back:** Stage newly established metric baselines and OKR targets for [`.context/product.md`](../../.context/product.md) via `python3 scripts/manage-inbox.py stage --target .context/product.md --skill define-metrics-and-experiment`.
 
 ## 🔄 Suggested Next Skills
 - `create-prd` (embed metrics) · `create-user-stories` (telemetry ACs) · `evaluate-launch` (post-launch review)

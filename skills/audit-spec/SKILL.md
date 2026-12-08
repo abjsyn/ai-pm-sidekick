@@ -60,7 +60,7 @@ Delegate the 5-point adversarial rubric to the isolated read-only `pm-critic` su
 1. Save report to `docs/reviews/audit_[spec_name].md` and run:
    `python3 scripts/verify-context-gate.py --mode verify-stop --artifact docs/reviews/audit_[spec_name].md`
 2. Offer to rewrite the draft spec with accepted redlines applied.
-3. **Protected Context Write-Back:** Never overwrite `strategy-and-constraints.md` or `decisions.md` directly; stage newly surfaced constraints or risk decisions as timestamped patches in `.context/.inbox/` for `/compact-context` review.
+3. **Protected Context Write-Back:** Never overwrite `strategy-and-constraints.md` or `decisions.md` directly; stage newly surfaced constraints or risk decisions into `.context/.inbox/` via `python3 scripts/manage-inbox.py stage --target .context/<filename>.md --skill audit-spec` for `/compact-context` review.
 
 ## 🔄 Suggested Next Skills
 - `refine-user-stories` (SPIDR split) · `create-prd` (apply redlines) · `plan-launch` (when Health Score $\ge 85$)

@@ -48,7 +48,7 @@ Generate the analysis using this structure:
 
 ### Stage 4: Knowledge Compounding & `.inbox/` Governance
 1. Save battlecard to `docs/competitive/battlecard_[competitor].md`.
-2. **Protected Write-Back:** Stage newly identified competitive moats or parity gaps as a patch in `.context/.inbox/` for [`.context/strategy-and-constraints.md`](../../.context/strategy-and-constraints.md) (review via `/compact-context`).
+2. **Protected Write-Back:** Stage newly identified competitive moats or parity gaps via `python3 scripts/manage-inbox.py stage --target .context/strategy-and-constraints.md --skill analyze-competitor` (review via `/compact-context`).
 
 ## 🔄 Suggested Next Skills
 - [`product-positioning.md`](../../frameworks/strategy/product-positioning.md) · [`seven-powers-moats.md`](../../frameworks/strategy/seven-powers-moats.md) · `create-prd`

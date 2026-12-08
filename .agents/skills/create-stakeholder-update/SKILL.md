@@ -48,7 +48,7 @@ Generate the selected format using these compact schemas:
 
 ### Stage 4: Knowledge Compounding & `.inbox/` Governance
 1. Offer to save to `docs/updates/update_[YYYY-MM-DD].md` or `docs/release_notes_[vX.X.X].md`.
-2. **Protected Write-Back:** Stage any newly articulated strategic decisions as a patch in `.context/.inbox/` for [`.context/decisions.md`](../../.context/decisions.md).
+2. **Protected Write-Back:** Stage any newly articulated strategic decisions for [`.context/decisions.md`](../../.context/decisions.md) via `python3 scripts/manage-inbox.py stage --target .context/decisions.md --skill create-stakeholder-update`.
 
 ## 🔄 Suggested Next Skills
 - `sync-docs-design` (publish to Confluence/Notion) · `refine-user-stories` (groom slipped items)
