@@ -1,9 +1,5 @@
 ---
 description: "Facilitates structured product & feature brainstorming using SCAMPER, How Might We (HMW), 6 Thinking Hats, and Value vs. Effort matrix."
-globs:
-  - ".context/product.md"
-  - ".context/discovery.md"
-  - "templates/validation/*.md"
 alwaysApply: false
 ---
 # 💡 Product & Feature Brainstorming Skill

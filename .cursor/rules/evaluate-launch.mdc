@@ -1,8 +1,5 @@
 ---
 description: "Evaluates post-launch performance data against the PRD's original success metrics, logs whether the bet succeeded/failed/iterated, and stages lessons learned via .context/.inbox/ for .context/decisions.md."
-globs:
-  - ".context/*.md"
-  - "docs/**/*.md"
 alwaysApply: false
 ---
 # 📊 Post-Launch Impact Retrospective Skill

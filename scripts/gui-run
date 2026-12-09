@@ -2,8 +2,30 @@
 # AI PM Sidekick — Quick GUI Launcher Script
 # Launches the local web server and opens the PM Command Center in your web browser.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+PLUGIN_ROOT="$(dirname "$SCRIPT_DIR")"
+
+HAS_WORKSPACE=0
+for arg in "$@"; do
+  case "$arg" in
+    --workspace|--workspace=*)
+      HAS_WORKSPACE=1
+      break
+      ;;
+  esac
+done
+
+WORKSPACE_ARGS=()
+if [ "$HAS_WORKSPACE" -eq 0 ]; then
+  TARGET_WS="${PM_SIDEKICK_WORKSPACE:-$(pwd)}"
+  WORKSPACE_ARGS=(--workspace "$TARGET_WS")
+fi
 
 echo "🚀 Starting AI PM Sidekick — PM Command Center UI..."
-python3 "$ROOT_DIR/scripts/launch-ui.py" --open "$@"
+exec python3 "$PLUGIN_ROOT/scripts/launch-ui.py" "${WORKSPACE_ARGS[@]}" --open "$@"

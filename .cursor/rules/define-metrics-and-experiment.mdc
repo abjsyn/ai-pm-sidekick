@@ -1,10 +1,5 @@
 ---
 description: "Defines feature success metrics (North Star, Primary, Guardrail), event tracking taxonomy (events + properties), and A/B test or rollout hypotheses before engineering begins building."
-globs:
-  - ".context/*.md"
-  - "templates/prd/*.md"
-  - "templates/user-stories/*.md"
-  - "templates/design/*.md"
 alwaysApply: false
 ---
 # 📈 Define Metrics & Experiment Plan Skill

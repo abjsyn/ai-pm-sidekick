@@ -1,10 +1,5 @@
 ---
-description: "Generates user stories adhering to INVEST criteria, Concur format (As a/I want/So that), Gherkin Given-When-Then Acceptance Criteria, Fibonacci story points, and Definition of Done across Lean, Standard Agile, and Enterprise modes."
-globs:
-  - ".context/*.md"
-  - "templates/prd/*.md"
-  - "templates/user-stories/*.md"
-  - "templates/design/*.md"
+description: "Generates user stories adhering to INVEST criteria, Concur format (As a/I want/So that), Gherkin Given-When-Then Acceptance Criteria, Fibonacci story points, and Definition of Done across Lean, Standard Agile, and..."
 alwaysApply: false
 ---
 # 📖 User Story Generation Skill

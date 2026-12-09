@@ -1,10 +1,5 @@
 ---
 description: "Generates clickable, interactive UI mockups and prototypes as self-contained HTML files styled with Tailwind CSS, supporting interactive tabs, modals, forms, and responsive device views."
-globs:
-  - ".context/*.md"
-  - "templates/prd/*.md"
-  - "templates/user-stories/*.md"
-  - "templates/design/*.md"
 alwaysApply: false
 ---
 # 🎨 Clickable Wireframe & Mockup Skill

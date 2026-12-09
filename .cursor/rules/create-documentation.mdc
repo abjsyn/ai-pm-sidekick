@@ -1,10 +1,5 @@
 ---
 description: "Generates dual-purpose technical and end-user documentation. Produces API schemas (OpenAPI format), Mermaid sequence diagrams, architecture specs, and step-by-step end-user manuals."
-globs:
-  - ".context/*.md"
-  - "templates/prd/*.md"
-  - "templates/user-stories/*.md"
-  - "templates/design/*.md"
 alwaysApply: false
 ---
 # 📚 Technical & User Documentation Skill

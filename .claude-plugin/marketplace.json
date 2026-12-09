@@ -1,0 +1,39 @@
+{
+  "name": "ai-pm-sidekick",
+  "version": "0.2.0",
+  "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
+  "owner": {
+    "name": "AI PM Sidekick Contributors",
+    "url": "https://github.com/abjsyn/ai-pm-sidekick"
+  },
+  "metadata": {
+    "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
+    "version": "0.2.0"
+  },
+  "plugins": [
+    {
+      "name": "ai-pm-sidekick",
+      "displayName": "AI PM Sidekick",
+      "version": "0.2.0",
+      "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
+      "author": {
+        "name": "AI PM Sidekick Contributors",
+        "url": "https://github.com/abjsyn/ai-pm-sidekick"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/abjsyn/ai-pm-sidekick",
+      "homepage": "https://github.com/abjsyn/ai-pm-sidekick",
+      "source": "./",
+      "category": "productivity",
+      "keywords": [
+        "product-management",
+        "prd",
+        "user-stories",
+        "discovery",
+        "strategy",
+        "mcp",
+        "ai-agents"
+      ]
+    }
+  ]
+}

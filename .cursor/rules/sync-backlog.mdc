@@ -1,12 +1,5 @@
 ---
 description: "Pushes and pulls epics, user stories, cycles, acceptance criteria, and triage queues between local PM artifacts and issue trackers (Jira, GitHub Issues, or Linear) via MCP."
-globs:
-  - ".context/conventions.md"
-  - "BACKLOG.md"
-  - "templates/user-stories/*.md"
-  - "templates/mcp/atlassian-config.json"
-  - "templates/mcp/github-config.json"
-  - "templates/mcp/linear-config.json"
 alwaysApply: false
 ---
 # Sync Delivery Backlog (Jira, GitHub Issues & Linear)

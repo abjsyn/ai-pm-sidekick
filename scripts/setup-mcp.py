@@ -17,6 +17,8 @@ Target AI environments:
   - Workspace Root (mcp.json)
 """
 
+from __future__ import annotations
+
 import os
 import sys
 import json
@@ -24,7 +26,34 @@ import argparse
 import shutil
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).parent.parent.resolve()
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+try:
+    from _paths import add_workspace_arg, get_plugin_root, get_workspace_dir
+except ImportError:
+    def get_plugin_root() -> Path:
+        return Path(__file__).resolve().parent.parent
+
+    def get_workspace_dir(cli_arg: str | None = None) -> Path:
+        if cli_arg is not None and str(cli_arg).strip() != "":
+            return Path(str(cli_arg).strip()).expanduser().resolve()
+        env_workspace = os.environ.get("PM_SIDEKICK_WORKSPACE")
+        if env_workspace is not None and env_workspace.strip() != "":
+            return Path(env_workspace.strip()).expanduser().resolve()
+        return Path.cwd().resolve()
+
+    def add_workspace_arg(parser: argparse.ArgumentParser) -> argparse.Action:
+        return parser.add_argument(
+            "--workspace",
+            type=str,
+            default=None,
+            help="Target user workspace directory (overrides PM_SIDEKICK_WORKSPACE; defaults to current working directory).",
+        )
+
+PLUGIN_ROOT = get_plugin_root()
+ROOT_DIR = PLUGIN_ROOT  # Preserved for backward compatibility with legacy callers/tests
 
 DEFAULT_CONFIG = {
     "mcpServers": {
@@ -183,21 +212,78 @@ def resolve_config(config, env_map, inline_secrets=False):
     return resolved
 
 
-def get_target_paths(target):
+def _resolve_workspace_dir(
+    workspace_dir: Path | str | None = None,
+    cli_arg: str | None = None,
+) -> Path:
+    """Resolve the user workspace directory while preserving legacy ROOT_DIR overrides."""
+    if workspace_dir is not None:
+        return Path(workspace_dir).expanduser().resolve()
+    if cli_arg is not None and str(cli_arg).strip() != "":
+        return get_workspace_dir(cli_arg)
+    if os.environ.get("PM_SIDEKICK_WORKSPACE", "").strip():
+        return get_workspace_dir(None)
+    if ROOT_DIR != PLUGIN_ROOT:
+        return Path(ROOT_DIR).expanduser().resolve()
+    return get_workspace_dir(None)
+
+
+def _sanitize_template_server_cfg(srv_cfg: dict) -> dict:
+    """Normalize any template server env values to safe `${VAR}` placeholder references."""
+    sanitized = json.loads(json.dumps(srv_cfg))
+    env_block = sanitized.get("env")
+    if isinstance(env_block, dict):
+        for k, v in list(env_block.items()):
+            if not (isinstance(v, str) and v.startswith("${") and v.endswith("}")):
+                env_block[k] = f"${{{k}}}"
+    return sanitized
+
+
+def load_mcp_templates(plugin_root: Path | None = None) -> dict:
+    """Load MCP server templates from `PLUGIN_ROOT/templates/mcp/*.json` safely."""
+    merged = json.loads(json.dumps(DEFAULT_CONFIG))
+    root = Path(plugin_root).expanduser().resolve() if plugin_root is not None else PLUGIN_ROOT
+    template_dir = root / "templates" / "mcp"
+    if not template_dir.is_dir():
+        return merged
+
+    for tpl_path in sorted(template_dir.glob("*.json")):
+        try:
+            data = json.loads(tpl_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        if isinstance(data.get("mcpServers"), dict):
+            for srv_name, srv_cfg in data["mcpServers"].items():
+                if isinstance(srv_cfg, dict):
+                    merged["mcpServers"][srv_name] = _sanitize_template_server_cfg(srv_cfg)
+        elif "command" in data:
+            srv_name = tpl_path.stem
+            if srv_name.endswith("-config"):
+                srv_name = srv_name[: -len("-config")]
+            merged["mcpServers"][srv_name] = _sanitize_template_server_cfg(data)
+    return merged
+
+
+def get_target_paths(target, workspace_dir: Path | None = None):
+    ws_dir = _resolve_workspace_dir(workspace_dir)
     paths = []
     if target in ("agy", "all"):
-        paths.append(ROOT_DIR / ".agents" / "mcp.json")
+        paths.append(ws_dir / ".agents" / "mcp.json")
     if target in ("claude", "all"):
-        paths.append(ROOT_DIR / ".claude" / "mcp.json")
+        paths.append(ws_dir / ".claude" / "mcp.json")
     if target in ("cursor", "all"):
-        paths.append(ROOT_DIR / ".cursor" / "mcp.json")
+        paths.append(ws_dir / ".cursor" / "mcp.json")
     if target in ("root", "all"):
-        paths.append(ROOT_DIR / "mcp.json")
+        paths.append(ws_dir / "mcp.json")
     return paths
 
 
-def ensure_env_example(force_sync=False):
-    env_example_path = ROOT_DIR / ".env.example"
+def ensure_env_example(force_sync=False, workspace_dir: Path | None = None):
+    ws_dir = _resolve_workspace_dir(workspace_dir)
+    ws_dir.mkdir(parents=True, exist_ok=True)
+    env_example_path = ws_dir / ".env.example"
     if not env_example_path.exists() or force_sync:
         env_example_path.write_text(ENV_TEMPLATE, encoding="utf-8")
         print(f"📄 Synced template environment file: {env_example_path}")
@@ -236,7 +322,8 @@ def detect_inlined_secrets(mcp_path):
     return leaked
 
 
-def check_status():
+def check_status(workspace_dir: Path | None = None):
+    ws_dir = _resolve_workspace_dir(workspace_dir)
     print("🔍 Checking MCP Environment Readiness...\n")
 
     npx_path = shutil.which("npx")
@@ -244,7 +331,7 @@ def check_status():
     print(f"  • Node.js executable: {'✅ ' + node_path if node_path else '❌ Not found (Required for MCP servers)'}")
     print(f"  • NPX executable:     {'✅ ' + npx_path if npx_path else '❌ Not found (Required for MCP servers)'}")
 
-    env_path = ROOT_DIR / ".env"
+    env_path = ws_dir / ".env"
     env_vars = load_env_file(env_path) if env_path.exists() else {}
 
     req_vars = {
@@ -270,8 +357,8 @@ def check_status():
             print(f"  • {tool:<14}: ⚠️  Missing or default: {', '.join(missing)}")
 
     print("\n📁 Checking Target Configuration Files:")
-    for p in get_target_paths("all"):
-        rel = p.relative_to(ROOT_DIR)
+    for p in get_target_paths("all", workspace_dir=ws_dir):
+        rel = p.relative_to(ws_dir)
         if p.exists():
             leaked = detect_inlined_secrets(p)
             if leaked:
@@ -282,8 +369,9 @@ def check_status():
             print(f"  • {rel}: ❌ Not created yet")
 
 
-def main():
+def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description="Configure MCP integrations for AI PM Sidekick.")
+    add_workspace_arg(parser)
     parser.add_argument("--target", choices=["agy", "claude", "cursor", "root", "all"], default="all",
                         help="Target AI environment configuration file (default: all)")
     parser.add_argument("--tool", choices=["atlassian", "github", "linear", "figma", "miro", "notion", "stitch", "all"], default="all",
@@ -294,15 +382,19 @@ def main():
                         help="Inline plaintext .env credentials into mcp.json (NOT recommended for git-tracked files)")
     parser.add_argument("--sync-env-example", action="store_true",
                         help="Force rewrite .env.example from canonical template")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    ensure_env_example(force_sync=args.sync_env_example)
+    workspace_dir = _resolve_workspace_dir(cli_arg=args.workspace)
 
     if args.check:
-        check_status()
+        if args.sync_env_example:
+            ensure_env_example(force_sync=True, workspace_dir=workspace_dir)
+        check_status(workspace_dir=workspace_dir)
         return
 
-    env_path = ROOT_DIR / ".env"
+    ensure_env_example(force_sync=args.sync_env_example, workspace_dir=workspace_dir)
+
+    env_path = workspace_dir / ".env"
     env_vars = load_env_file(env_path) if env_path.exists() else {}
 
     if args.interactive:
@@ -366,10 +458,11 @@ def main():
                 env_vars["STITCH_API_KEY"] = stitch_key
 
         env_content = "\n".join([f"{k}={v}" for k, v in env_vars.items()])
+        env_path.parent.mkdir(parents=True, exist_ok=True)
         env_path.write_text(env_content + "\n", encoding="utf-8")
         print(f"\n✅ Credentials saved locally to {env_path} (git-ignored)\n")
 
-    config = json.loads(json.dumps(DEFAULT_CONFIG))
+    config = load_mcp_templates(PLUGIN_ROOT)
     if args.tool != "all":
         config["mcpServers"] = {k: v for k, v in config["mcpServers"].items() if k == args.tool}
 
@@ -379,7 +472,7 @@ def main():
 
     output_config = resolve_config(config, env_vars, inline_secrets=args.inline_secrets)
 
-    target_paths = get_target_paths(args.target)
+    target_paths = get_target_paths(args.target, workspace_dir=workspace_dir)
     for p in target_paths:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(output_config, indent=2) + "\n", encoding="utf-8")
