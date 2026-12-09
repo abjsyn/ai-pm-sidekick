@@ -30,7 +30,7 @@ DIST_DIR = ROOT_DIR / "dist"
 PLUGIN_METADATA = {
     "name": "ai-pm-sidekick",
     "displayName": "AI PM Sidekick",
-    "version": "1.0.0",
+    "version": "0.2.0",
     "description": (
         "Local-first AI Product Management harness with 26 skills, "
         "24 strategy and discovery frameworks, memory inbox governance, and MCP sync."
@@ -108,7 +108,7 @@ GEMINI_TOOL_MAP = {
 }
 
 def get_git_version():
-    """Extracts published version tag from git, falling back to git describe or v0.1.0."""
+    """Extracts published version tag from git, falling back to git describe or v0.2.0."""
     try:
         res = subprocess.run(
             ["git", "describe", "--tags", "--abbrev=0"],
@@ -135,7 +135,7 @@ def get_git_version():
             return tag
     except Exception:
         pass
-    return "v0.1.0"
+    return "v0.2.0"
 
 CONTEXT_METADATA = {
     "harness-config.yaml": {

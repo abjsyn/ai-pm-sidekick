@@ -1,6 +1,6 @@
 {
   "name": "ai-pm-sidekick",
-  "version": "1.0.0",
+  "version": "0.2.0",
   "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
   "owner": {
     "name": "AI PM Sidekick Contributors",
@@ -8,13 +8,13 @@
   },
   "metadata": {
     "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
-    "version": "1.0.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "ai-pm-sidekick",
       "displayName": "AI PM Sidekick",
-      "version": "1.0.0",
+      "version": "0.2.0",
       "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
       "author": {
         "name": "AI PM Sidekick Contributors",

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ai-pm-sidekick",
   "displayName": "AI PM Sidekick",
-  "version": "1.0.0",
+  "version": "0.2.0",
   "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
   "license": "MIT",
   "repository": "https://github.com/abjsyn/ai-pm-sidekick",

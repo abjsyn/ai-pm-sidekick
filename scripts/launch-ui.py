@@ -1467,7 +1467,7 @@ def execute_ai_call(data):
         }
 
 def get_git_version():
-    """Extracts published version tag from git in PLUGIN_ROOT, falling back to git describe or v0.1.0."""
+    """Extracts published version tag from git in PLUGIN_ROOT, falling back to git describe or v0.2.0."""
     try:
         res = subprocess.run(
             ["git", "describe", "--tags", "--abbrev=0"],
@@ -1494,7 +1494,7 @@ def get_git_version():
             return tag
     except Exception:
         pass
-    return "v0.1.0"
+    return "v0.2.0"
 
 def get_env_status():
     env_vars = parse_env_file()
@@ -1914,7 +1914,7 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             env_status = get_env_status()
             mcp_stat = env_status["mcp"]
             return self.send_json({
-                "version": env_status.get("version", "v0.1.0"),
+                "version": env_status.get("version", "v0.2.0"),
                 "user_name": env_vars.get("USER_NAME", "Paula (Lead PM)"),
                 "user_email": env_vars.get("USER_EMAIL", "paula.pm@company.com"),
                 "persona": env_vars.get("DEFAULT_PERSONA", "paula"),

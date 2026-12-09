@@ -807,7 +807,7 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
         meta = exporter.PLUGIN_METADATA
         self.assertEqual(meta["name"], "ai-pm-sidekick")
         self.assertEqual(meta["displayName"], "AI PM Sidekick")
-        self.assertEqual(meta["version"], "1.0.0")
+        self.assertEqual(meta["version"], "0.2.0")
         self.assertEqual(meta["license"], "MIT")
         self.assertEqual(meta["repository"], "https://github.com/abjsyn/ai-pm-sidekick")
         self.assertEqual(meta["logo"], "assets/logo.svg")
