@@ -13,8 +13,10 @@ We welcome contributions of new **modular frameworks** (`frameworks/`) and **AI 
    - Never write internal harness documentation into `docs/` or `mockups/` — those directories are reserved exclusively for PM user deliverables.
 2. **Zero External Python Dependencies**:
    - All build and exporter scripts in `scripts/` must run on Python standard library only (`os`, `sys`, `re`, `json`, `pathlib`, `shutil`, `urllib`, `http.server`). Do not introduce `pip` dependencies.
-3. **Multi-Tool Adaptation via Canonical Source**:
-   - Never edit compiled adapter outputs (`.agents/`, `.claude/`, `.cursor/rules/`, `.gemini/agents/`, `.vibe/`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `dist/*`) directly. Always edit canonical files in `skills/`, `frameworks/`, or `agents/`, and run `python3 scripts/export-skills.py` to compile adapters.
+3. **Plugin Root vs. Workspace Root Isolation (`scripts/_paths.py`)**:
+   - Because AI PM Sidekick can be installed as a read-only plugin in Claude Code, Google Antigravity (`agy`), and Cursor, workspace-facing scripts (`init-workspace.py`, `verify-context-gate.py`, `manage-inbox.py`, `setup-mcp.py`, `launch-ui.py`) must resolve read-only harness assets via `get_plugin_root()` and user project files (`.context/`, `docs/`, `mockups/`, `BACKLOG.md`, `.env`) via `get_workspace_dir()` (`--workspace` $\rightarrow$ `PM_SIDEKICK_WORKSPACE` $\rightarrow$ `cwd`).
+4. **Multi-Tool & Plugin Manifest Adaptation via Canonical Source**:
+   - Never edit compiled adapter outputs or generated plugin manifests (`.agents/`, `.claude/`, `.cursor/rules/`, `.gemini/agents/`, `.vibe/`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `dist/*`, `plugin.json`, `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, `hooks.json`) directly. Always edit canonical files in `skills/`, `frameworks/`, or `agents/` (or generator logic in `scripts/export-skills.py`), and run `python3 scripts/export-skills.py` to compile adapters.
 
 ---
 
@@ -151,17 +153,22 @@ Requirements:
 
 ## 🧪 4. Linting & Validation
 
-Before submitting a Pull Request, validate that all skills and frameworks conform to schemas:
+Before submitting a Pull Request, validate that all skills, frameworks, sub-agents, and plugin manifests conform to schemas:
 
 ```bash
-# Run schema and frontmatter validator
+# Run schema, frontmatter, permission, and plugin manifest validator
 python3 scripts/export-skills.py --validate
 
-# Compile multi-tool adapters
+# Compile multi-tool adapters and multi-provider plugin manifests
 python3 scripts/export-skills.py
 
-# Run repository parity, link, and stale-reference checks
+# Run repository parity, link, inbox-governance, and stale-reference checks
 python3 scripts/verify-context-gate.py --mode check-repo
+
+# Run the zero-dependency regression test suite
+python3 -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Check `git status` to verify that `.agents/`, `.cursor/rules/`, `.claude/`, `.gemini/agents/`, `.vibe/`, root router files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`), and `dist/` have been cleanly regenerated.
+*(If you have the Claude Code or Antigravity CLI installed locally, also run `claude plugin validate .` and `agy plugin validate --strict .` when modifying plugin manifest logic.)*
+
+Check `git status` to verify that `.agents/`, `.cursor/rules/`, `.claude/`, `.gemini/agents/`, `.vibe/`, root router files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`), plugin manifests (`plugin.json`, `.antigravity-plugin/`, `.claude-plugin/`, `.cursor-plugin/`, `mcp_config.json`, `hooks.json`), and `dist/` have been cleanly regenerated.
