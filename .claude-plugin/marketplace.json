@@ -13,8 +13,6 @@
   "plugins": [
     {
       "name": "ai-pm-sidekick",
-      "displayName": "AI PM Sidekick",
-      "version": "0.2.0",
       "description": "Local-first AI Product Management harness with 26 skills, 24 strategy and discovery frameworks, memory inbox governance, and MCP sync.",
       "author": {
         "name": "AI PM Sidekick Contributors",

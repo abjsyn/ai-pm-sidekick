@@ -34,6 +34,7 @@ flowchart TD
         ARCH[architecture.md<br/>Tech Stack, APIs & Models]
         CONV[conventions.md<br/>DoR, Tier Rules, BDD]
         DEC[decisions.md<br/>Product Decision Log]
+        INBOX[.inbox/<br/>Human-Gated Patch Staging]
     end
 
     subgraph Modes ["⚙️ Dual Operating Modes"]
@@ -58,16 +59,31 @@ Every generative skill in this harness strictly follows a non-negotiable 4-stage
 1. **Context Hydration**: The agent reads `.context/harness-config.yaml`, `.context/product.md`, `.context/conventions.md`, and active domain files. It never drafts in a vacuum.
 2. **Socratic Clarifying Gate**: If critical inputs are missing, vague, or contradictory, the agent **pauses** and asks 2 to 4 concrete clarifying questions. Users who want immediate speed can say *"proceed with assumptions"*, which explicitly documents those working assumptions.
 3. **Grounded Generation**: Output is drafted to the requested tier (`lean`, `standard`, or `enterprise`) and filtered through the chosen lens in `frameworks/`.
-4. **Knowledge Compounding (Write-Back)**: Once validated, newly discovered user truths, architectural facts, or strategic trade-offs are written back to `.context/` and appended to `.context/decisions.md`.
+4. **Knowledge Compounding (Write-Back & Memory Inbox)**: Additive evidence updates `.context/discovery.md` and `BACKLOG.md`, while proposed changes to protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) are staged in `.context/.inbox/` (`python3 scripts/manage-inbox.py stage`) for human review and SHA-256 conflict-checked merging via `/compact-context`.
 
 ---
 
 ## 2. Quickstart Onboarding
 
-Get up and running in under 2 minutes in either Standalone or Embedded mode.
+Get up and running in under 2 minutes—either by installing **AI PM Sidekick as a native plugin** (recommended) or running directly from a local clone.
+
+### Step 0 (Recommended): Install as a Native Plugin
+Install Sidekick once so its 26 skills, 24 frameworks, 2 isolated sub-agents, and lifecycle hooks are available in any repository without copying harness files into your project:
+
+```bash
+# Claude Code (CLI or /plugin inside an interactive session):
+claude plugin marketplace add abjsyn/ai-pm-sidekick
+claude plugin install ai-pm-sidekick@ai-pm-sidekick
+
+# Google Antigravity (agy CLI):
+agy plugin install https://github.com/abjsyn/ai-pm-sidekick
+
+# Cursor IDE:
+# Install via Cursor -> Customize / Plugins, or clone/symlink into ~/.cursor/plugins/local/ai-pm-sidekick
+```
 
 ### Step 1: Initialize the Workspace Harness
-Run the zero-dependency Python initialization script:
+Run the zero-dependency Python initialization script (pass `--workspace /path/to/your-project` or run directly from your project root so user deliverables stay isolated from the read-only plugin directory):
 
 ```bash
 # Option A: Standalone PM Command Center with browser GUI:
@@ -76,36 +92,38 @@ python3 scripts/init-workspace.py --mode standalone --open
 # Option B: Standalone workspace without launching web server:
 python3 scripts/init-workspace.py --mode standalone --no-gui
 
-# Option C: Embedded in an existing codebase (auto-scans package.json, pyproject.toml, etc.):
-python3 scripts/init-workspace.py --mode embedded --tier standard
+# Option C: Embedded in an existing codebase (auto-scans package.json, pyproject.toml, Cargo.toml, go.mod, Docker):
+python3 scripts/init-workspace.py --workspace /path/to/my-application --mode embedded --tier standard
 ```
 
 ### Step 2: Configure External MCP Integrations
-Connect your tool ecosystem (Atlassian Jira/Confluence, GitHub Issues, Figma, Miro, Notion):
+Connect your tool ecosystem (Atlassian Jira/Confluence, Linear, GitHub Issues, Figma, Miro, Notion, Google Stitch):
 
 ```bash
-# Launch interactive terminal setup wizard:
+# Launch interactive terminal setup wizard (supports --workspace <dir>):
 python3 scripts/setup-mcp.py --interactive
 
-# Check connection readiness and credentials:
+# Check connection readiness and safe ${VAR} credential placeholders:
 python3 scripts/setup-mcp.py --check
 
 # Export configs across all AI environments (.agents, .claude, .cursor, root):
 python3 scripts/setup-mcp.py --target all
 ```
 
-### Step 3: Export Multi-Tool Adapters
-Compile skills, frameworks, root routers, and the UI manifest:
+### Step 3: Export Multi-Tool Adapters & Plugin Manifests (Contributors)
+When modifying canonical `skills/`, `frameworks/`, or `agents/`, compile all runtime adapters, plugin manifests, and the UI manifest:
 
 ```bash
 python3 scripts/export-skills.py
 ```
 
-This single command automatically compiles:
-- **Google Antigravity / AGY**: Native skills in `.agents/skills/` and `.agents/skills/project-harness/SKILL.md`.
-- **Cursor IDE**: System rules in `.cursor/rules/*.mdc` and global instructions in `.cursorrules`.
-- **Claude Code**: Slash commands in `.claude/commands/*.md` and workspace instructions in `CLAUDE.md`.
-- **Universal Prompt Bundle**: `dist/pm_sidekick_system_prompt.md` for ChatGPT or Claude Projects.
+This single command automatically compiles and validates:
+- **Multi-Provider Plugin Manifests**: `plugin.json`, `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, and `hooks.json`.
+- **Google Antigravity / Gemini**: Native skills in `.agents/skills/`, sub-agents in `.agents/agents/` & `.gemini/agents/`, and root `AGENTS.md`.
+- **Cursor IDE**: Scoped rules in `.cursor/rules/*.mdc` and global instructions in `.cursorrules`.
+- **Claude Code**: Slash commands in `.claude/commands/*.md`, sub-agents in `.claude/agents/*.md`, hooks in `.claude/settings.json`, and `CLAUDE.md`.
+- **Mistral Vibe**: Post-turn lifecycle hook in `.vibe/hooks.toml`.
+- **Universal Prompt Bundle**: `dist/pm_sidekick_system_prompt.md` for ChatGPT, Claude Projects, or Gemini Web.
 - **GUI Manifest**: `dist/harness-manifest.json` for live dynamic sidepanel navigation.
 
 ---
@@ -124,7 +142,7 @@ sequenceDiagram
     participant Val as /validate-idea
     participant PRD as /create-prd & /create-mockup
     participant Stories as /create-user-stories
-    participant Sync as MCP Sync (Jira/Confluence/Notion)
+    participant Sync as MCP Sync (Jira/Linear/GitHub/Confluence/Notion)
 
     PM->>Ingest: Paste customer interview notes or Slack dumps
     Ingest->>UI: Filter through Mom Test & update .context/discovery.md
@@ -136,15 +154,15 @@ sequenceDiagram
     PRD->>UI: Output PRD in docs/ and HTML prototype in mockups/
     PM->>Stories: Break down into INVEST stories with Given/When/Then AC
     Stories->>UI: Output stories with Fibonacci points & DoD
-    PM->>Sync: One-click export to Jira, Confluence, Notion, Miro, Figma
+    PM->>Sync: One-click export to Jira, Linear, GitHub, Confluence, Notion, Miro, Figma
 ```
 
 ### Step-by-Step Walkthrough
 
 #### 1. Ingest Raw Discovery Notes (`/ingest-context`)
 Paste raw customer interview transcripts, win/loss sales debriefs, or unstructured stakeholder Slack threads.
-- **What happens**: The agent applies The Mom Test filter (extracting verifiable past behavior, real spend, and active workarounds while discarding polite hypothetical praise).
-- **Result**: Structured outcomes and pain points are routed directly into `.context/discovery.md`, while strategic shifts update `.context/decisions.md`.
+- **What happens**: The agent applies The Mom Test filter (extracting verifiable past behavior, real spend, and active workarounds while discarding polite hypothetical praise), delegating large raw transcripts (> 2,000 words) to the isolated `discovery-synthesizer` sub-agent.
+- **Result**: Structured outcomes and pain points are routed into `.context/discovery.md`, while proposed shifts to protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) are staged in `.context/.inbox/` for review via `/compact-context`.
 
 #### 2. Strategic & Opportunity Mapping (`/apply-framework`)
 Do not jump straight to building features. Frame the problem first:
@@ -211,14 +229,15 @@ flowchart LR
 
 ### Step-by-Step Walkthrough
 
-#### 1. Drop and Initialize the Harness
-Navigate to your existing software repository:
+#### 1. Initialize the Harness in Your Repository
+Install AI PM Sidekick as a plugin (Claude Code, Antigravity `agy`, or Cursor) and initialize `.context/` inside your software repository:
 ```bash
 cd /path/to/my-application
-python3 /path/to/ai-pm-sidekick/scripts/init-workspace.py --mode embedded
+python3 <plugin-or-clone-dir>/scripts/init-workspace.py --mode embedded
 ```
-- **What happens**: The script scans the repo root for manifest files (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, `docker-compose.yml`, `prisma/schema.prisma`).
-- It extracts detected frameworks (e.g. Next.js, FastAPI, PostgreSQL), detects directories, and pre-populates `.context/architecture.md`.
+*(Or pass `--workspace /path/to/my-application` from anywhere without changing directories.)*
+- **What happens**: The script scans the repo root for manifest files (`package.json`, `pyproject.toml`, `requirements.txt`, `Pipfile`, `Cargo.toml`, `go.mod`, `Dockerfile`, `docker-compose.yml` / `compose.yaml`).
+- It extracts detected runtimes, frameworks (e.g., Next.js, FastAPI, PostgreSQL), test runners, and top-level directories, pre-populating `.context/architecture.md` inside your workspace while leaving the plugin installation completely untouched.
 
 #### 2. Live Architectural Grounding
 When running `/create-prd` or `/create-documentation`, the agent reads `.context/architecture.md`:
@@ -330,30 +349,30 @@ Large Language Models degrade significantly when bombarded with stale documentat
 ```
                        THE CONTEXT CEILING
 ┌────────────────────────────────────────────────────────┐
-│  .context/*.md files: Max 300 lines each (~2,000 tokens)│
-│  Keep only verified, persistent truths & conventions   │
+│  .context/*.md files: Max 300 lines (~4,000 tokens)    │
+│  Protected updates staged in .context/.inbox/ first    │
 └────────────────────────────────────────────────────────┘
                            │
                            ▼
 ┌────────────────────────────────────────────────────────┐
+│  Merge & compact via /compact-context                  │
 │  Old PRDs & Specs move to: docs/archive/               │
-│  Ephemeral drafts deleted; only decisions persisted    │
 └────────────────────────────────────────────────────────┘
 ```
 
 ### The 5 Golden Hygiene Rules
 
-1. **The 300-Line Soft Ceiling**:
-   - Every file in `.context/` (`product.md`, `discovery.md`, `strategy-and-constraints.md`, `architecture.md`, `conventions.md`) should remain under **300 lines**.
-   - If a file exceeds 300 lines, run `/ingest-context` with the prompt *"Prune and summarize `.context/discovery.md` into active high-priority insights"*.
+1. **The 300-Line / 4,000-Token Soft Ceiling & `/compact-context`**:
+   - Every file in `.context/` (`product.md`, `discovery.md`, `strategy-and-constraints.md`, `architecture.md`, `conventions.md`, `decisions.md`) is monitored against a **300-line / 4,000-token** soft ceiling by `scripts/verify-context-gate.py`.
+   - When files exceed the ceiling or patches await review in `.context/.inbox/`, run `/compact-context` to merge approved SHA-256-verified patches and summarize older entries while preserving schemas and immutable PDRs.
 
 2. **Zero Context Contamination (Internal UI vs User Product)**:
    - **Internal Sidekick UI Specs (`ui/specs/`) and Views (`ui/views/`)**: Reserved strictly for the Sidekick's own frontend screens. Never reference them when drafting user product PRDs.
    - **User Product Artifacts (`docs/` and `mockups/`)**: All product manager deliverables belong exclusively in `docs/` (PRDs, specs, stories) and `mockups/` (wireframes, prototypes).
 
-3. **Append-Only Decision Log (`.context/decisions.md`)**:
-   - Never rewrite historical product decisions.
-   - Record decisions with ADR/PDR metadata: `Date | Decision | Rationale | Alternatives Rejected | Impacted OKRs`.
+3. **Human-Gated Protected Files & Append-Only Decision Log (`.context/.inbox/`)**:
+   - Protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`) are never overwritten silently by skills or sub-agents; proposed updates are staged via `python3 scripts/manage-inbox.py stage` into `.context/.inbox/`.
+   - Never rewrite historical product decisions in `decisions.md`; append immutable PDR records (`Date | Decision | Rationale | Alternatives Rejected | Impacted OKRs`) via reviewed inbox patches.
 
 4. **Archiving Superseded Specs**:
    - When a feature is shipped and verified in production, move its PRD from `docs/` to `docs/archive/YYYY-QX-feature-name.md`.
@@ -364,25 +383,36 @@ Large Language Models degrade significantly when bombarded with stale documentat
 
 ---
 
-## 7. Cross-Tool Operations Matrix
+## 7. Cross-Tool Operations Matrix (All 26 Canonical Skills)
 
-| Command / Tool | Category | Input Sources | Primary Output Target | Write-Back Destination |
+| Command / Tool | Category | Input Sources | Primary Output Target | Write-Back / Sync Destination |
 | :--- | :--- | :--- | :--- | :--- |
-| `/gui-run` | GUI | `.env`, `dist/harness-manifest.json` | Web GUI (`localhost:3000`) | User preferences in `.env` |
-| `/ingest-context` | Knowledge | Raw notes, transcripts, Slack dumps | Structured summary | `.context/*.md`, `.context/decisions.md` |
-| `/apply-framework` | Knowledge | `frameworks/`, `.context/`, ideas, PRDs | Strategy / Priority Matrix | `.context/discovery.md`, `strategy-and-constraints.md` |
-| `/validate-idea` | Ideation | Raw concepts, hypotheses | 4-Risk Validation Brief | `docs/`, `.context/discovery.md` |
-| `/brainstorm` | Ideation | Problem statement, `.context/product.md` | SCAMPER / HMW Ideas | `docs/`, Miro sticky notes |
-| `/create-prd` | Specification | Features, user inputs, `.context/` | Complete PRD (`docs/`) | `.context/decisions.md` |
-| `/create-mockup` | Specification | PRD, UI requirements | Clickable HTML Wireframe (`mockups/`) | Component notes in `docs/` |
-| `/create-design-brief`| Specification | PRD, wireframe, user flows | UI/UX Brief (`docs/`) | Design tokens in `.context/conventions.md` |
-| `/create-user-stories`| Specification | PRD, feature specs | INVEST Stories (`docs/`) | Backlog tickets in Jira / GitHub |
-| `/refine-user-stories`| Specification | User stories, backlog | SPIDR-Split Stories (`docs/`) | Grooming Score in `docs/` |
-| `/create-documentation`| Specification| PRD, tech stack, architecture | OpenAPI & User Manual (`docs/`) | Updates to `.context/architecture.md` |
-| `/connect-mcp` | Sync | API tokens in `.env` | Active MCP Server Connections | `mcp.json`, `.agents/`, `.cursor/`, `.claude/` |
-| `/compact-context` | Knowledge | `.context/.inbox/*.md`, `.context/*.md` | Compacted `.context/` files | `.context/product.md`, `strategy-and-constraints.md`, `decisions.md` |
-| `/sync-backlog` | Sync | Stories in `docs/` or `BACKLOG.md` | Jira Epics/Issues, GitHub Issues/Milestones, & Linear Issues/Cycles | Synced Issue Keys / # links in `BACKLOG.md` |
-| `/sync-docs-design` | Sync | PRD, Design Brief, or OST in `docs/` | Confluence, Notion, Figma, & Miro | Page/Board/Node URLs in `docs/` |
+| `/gui-run` | GUI | `.env`, `dist/harness-manifest.json`, `.context/` | Web GUI (`localhost:3000`) | Workspace `.env` & `.context/harness-config.yaml` |
+| `/ingest-context` | Knowledge | Raw notes, transcripts, Slack dumps, MCP pages | Structured summary | `.context/discovery.md`, staged `.context/.inbox/` patches |
+| `/compact-context` | Knowledge | `.context/.inbox/*.md`, `.context/*.md` | Merged & compacted `.context/` files | `.context/product.md`, `strategy-and-constraints.md`, `decisions.md` |
+| `/apply-framework` | Knowledge | `frameworks/`, `.context/`, ideas, PRDs | Strategy / Priority Matrix (`docs/`) | `.context/discovery.md`, staged `.context/.inbox/` patches |
+| `/recommend-framework` | Knowledge | Bottleneck description, `.context/`, `frameworks/` | Diagnostic recommendation & anti-patterns | Active framework selection for `/apply-framework` |
+| `/validate-idea` | Ideation | Raw concepts, hypotheses, `.context/discovery.md` | 4-Risk & Experiment Validation Brief (`docs/`) | `.context/discovery.md`, staged `.context/.inbox/` PDR |
+| `/brainstorm` | Ideation | Problem statement, `.context/product.md`, `discovery.md` | SCAMPER / HMW / 6-Hats Opportunity Doc (`docs/`) | `.context/discovery.md`, Miro sticky notes |
+| `/prepare-user-interview` | Discovery | Target persona, hypothesis, `.context/discovery.md` | Mom Test Interview Guide & Screener (`docs/research/`) | Assumption probes linked to `.context/discovery.md` |
+| `/triage-feedback` | Discovery | Support tickets, NPS verbatims, call notes | Clustered Feedback Ledger (`docs/discovery/`) | Opportunity evidence counts in `.context/discovery.md` |
+| `/analyze-competitor` | Strategy | Competitor URLs, release notes, `.context/` | Parity Matrix & 1-Page Battlecard (`docs/competitive/`) | Staged positioning patch in `.context/.inbox/` |
+| `/create-roadmap` | Strategy | `BACKLOG.md`, `.context/discovery.md`, scores | Now/Next/Later or Quarterly OKR Roadmap (`docs/roadmap/`) | `BACKLOG.md`, staged `.context/.inbox/` strategy patch |
+| `/create-prd` | Specification | Validated opportunities, `.context/` | Tiered PRD (`docs/`) | Staged PDR patch in `.context/.inbox/` |
+| `/audit-spec` | Specification | Draft PRD / User Stories, `.context/` | Adversarial Audit Report (`docs/reviews/`) | Concrete revision checklist (`pm-critic` rubric) |
+| `/define-metrics-and-experiment` | Specification | PRD, `.context/product.md` | Metric Hierarchy, Event Schema & A/B Spec (`docs/specs/`) | Staged metric updates in `.context/.inbox/` |
+| `/create-mockup` | Specification | PRD, UI requirements, `.context/` | Clickable Tailwind HTML Prototype (`mockups/`) | Component & state notes in `docs/` |
+| `/create-design-brief`| Specification | PRD, wireframe, user flows | WCAG 2.1 AA UI/UX Design Brief (`docs/`) | Design conventions in `.context/conventions.md` |
+| `/create-user-stories`| Specification | Approved PRD, `.context/conventions.md` | INVEST Stories + Gherkin BDD AC (`docs/`) | `BACKLOG.md` & Jira / GitHub / Linear via `/sync-backlog` |
+| `/refine-user-stories`| Specification | Existing user stories, `BACKLOG.md` | SPIDR-Split Stories + Readiness Score (`docs/`) | Updated story slices in `docs/` & `BACKLOG.md` |
+| `/create-documentation`| Specification| PRD, tech stack, `.context/architecture.md` | OpenAPI 3.0 Spec, Mermaid & User Manual (`docs/`) | Schema & endpoint updates in `.context/architecture.md` |
+| `/plan-launch` | Operations | Approved PRD, `.context/` | Tier 1/2/3 GTM Playbook & Rollback Plan (`docs/gtm/`) | Launch checklist & rollback triggers in `docs/gtm/` |
+| `/evaluate-launch` | Operations | Post-launch telemetry, original PRD metrics | Launch Retrospective (`docs/retrospectives/`) | Staged outcome & lessons PDR in `.context/.inbox/` |
+| `/create-stakeholder-update` | Communication | `BACKLOG.md`, `.context/decisions.md`, `docs/` | Exec Digest, Eng Update, or Release Notes (`docs/updates/`) | Published status artifact in `docs/updates/` |
+| `/prep-meeting` | Communication | Topic, `.context/decisions.md`, `docs/` | 1-Page Briefing & Objection Defense Doc (`docs/meetings/`) | Trade-off options & talking points in `docs/meetings/` |
+| `/connect-mcp` | Sync | API tokens in `.env`, `.context/harness-config.yaml` | Verified MCP Server Configs | `mcp.json`, `.agents/mcp.json`, `.cursor/mcp.json`, `.claude/mcp.json` |
+| `/sync-backlog` | Sync | Stories in `docs/` or `BACKLOG.md` | Jira Epics/Issues, GitHub Issues/Milestones, & Linear Issues/Cycles | Synced Issue Keys / `#` links in `BACKLOG.md` |
+| `/sync-docs-design` | Sync | PRD, Design Brief, or OST in `docs/` | Confluence, Notion, Figma, & Miro | Page/Board/Node URLs recorded in `docs/` |
 
 ---
 

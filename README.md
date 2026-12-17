@@ -1,9 +1,10 @@
 # 🚀 AI PM Sidekick
 
-**AI PM Sidekick** is a local-first, privacy-respecting, tool-agnostic AI assistant framework and harness built for Product Managers, Technical PMs, and Engineering Leads. It bridges the gap between chaotic customer discovery and engineering execution—powering idea validation, PRDs, user stories, interactive HTML wireframes, design briefs, technical documentation, the **PM Command Center Web GUI**, and **live bi-directional MCP integrations with Atlassian (Jira & Confluence), GitHub Issues, Figma, Miro, Notion, and Google Stitch**.
+**AI PM Sidekick** is a local-first, privacy-respecting, tool-agnostic AI assistant framework, native IDE/CLI plugin, and operational harness built for Product Managers, Technical PMs, and Engineering Leads. It bridges the gap between chaotic customer discovery and engineering execution—powering idea validation, PRDs, user stories, interactive HTML wireframes, design briefs, technical documentation, the **PM Command Center Web GUI**, and **live bi-directional MCP integrations with Atlassian (Jira & Confluence), Linear, GitHub Issues, Figma, Miro, Notion, and Google Stitch**.
 
-> 📖 **Looking for the complete operational guide?**  
-> Read the [📘 AI-SDLC Playbook (AI_SDLC.md)](AI_SDLC.md) for step-by-step walkthroughs of **Workflow A (Standalone PM Command Center)**, **Workflow B (Embedded Codebase Harness)**, adding custom frameworks in 2 minutes, and context hygiene rules.
+> 📖 **Quick Navigation**
+> - ⚡ **Install as a plugin in 30 seconds:** Jump to [📦 Plugin Installation & Quick Start](#-plugin-installation--quick-start-guide) for **Claude Code**, **Google Antigravity (`agy`)**, **Cursor**, or **Web Chat** bundles.
+> - 📘 **Operational walkthroughs:** Read the [AI-SDLC Playbook (AI_SDLC.md)](AI_SDLC.md) for **Workflow A (Standalone PM Command Center)**, **Workflow B (Embedded Codebase Harness)**, adding custom frameworks in 2 minutes, and context memory governance.
 
 <p align="center">
   <img src="assets/screenshots/pm-command-center-hero.png" alt="AI PM Sidekick — PM Command Center Workspace" width="100%" />
@@ -37,7 +38,7 @@
 | **Meeting Defense Brief**| `/prep-meeting` | `communication` | 1-page defense brief with decision history, hostile questions, & trade-off boxes | Brief in `docs/meetings/` | `create-stakeholder-update` |
 | **Competitor Battlecard**| `/analyze-competitor` | `strategy` | Feature parity matrix, positioning teardowns, & Sales/PM battlecards | Battlecard in `docs/competitive/` | `plan-launch`, `create-prd` |
 | **Feedback Triage** | `/triage-feedback` | `discovery` | Clusters raw support/NPS/transcript feedback by frequency & severity | Triage ledger in `docs/discovery/`| `create-prd`, `prepare-user-interview` |
-| **Launch Retrospective**| `/evaluate-launch` | `operations` | Evaluates telemetry against PRD targets and logs lessons to decisions.md | Retro doc in `docs/retrospectives/` | `create-stakeholder-update`, `refine-user-stories` |
+| **Launch Retrospective**| `/evaluate-launch` | `operations` | Evaluates telemetry against PRD targets and stages lessons via `.context/.inbox/` for `decisions.md` | Retro doc in `docs/retrospectives/` | `create-stakeholder-update`, `refine-user-stories` |
 | **MCP Manager** | `/connect-mcp` | `sync` | Connects & verifies external PM tools across IDEs | `mcp.json` & `.env` | `sync-backlog`, `sync-docs-design` |
 | **Delivery Backlog Sync** | `/sync-backlog` | `sync` | Bi-directional Epic, Cycle, & INVEST User Story sync with **Jira, GitHub Issues, and Linear** via MCP | Jira, GitHub Issues, & Linear | `sync-docs-design`, `refine-user-stories` |
 | **Docs & Design Sync** | `/sync-docs-design` | `sync` | Synchronizes PRDs, design briefs, & OST maps with **Confluence, Notion, Figma, & Miro** via MCP | Confluence, Notion, Figma, Miro | `sync-backlog`, `create-mockup` |
@@ -50,7 +51,7 @@
 
 ## 🖥️ PM Command Center Web GUI
 
-Launch with `python3 scripts/launch-ui.py --open` (or `/gui-run`) for a visual PM studio:
+Launch with `./scripts/gui-run` (or `python3 scripts/launch-ui.py --open`, `/gui-run`, or `./scripts/gui-run --workspace /path/to/project` when installed as a plugin) for a visual PM studio:
 
 <div align="center">
   <table>
@@ -80,7 +81,7 @@ Launch with `python3 scripts/launch-ui.py --open` (or `/gui-run`) for a visual P
 
 - **Zero-Config Local CLI Auto-Detection**: Automatically detects local authenticated AI CLIs (`agy`, `gemini`, `claude`, `cursor`) on your `PATH`. Execute prompts and skills directly in the browser—**no API keys in `.env` required**.
 - **Live IDE Companion Mode**: 4-second background file-system polling synchronizes newly generated PRDs, stories, and context files created from external terminal or Cursor IDE chat sessions without requiring a browser reload.
-- **Product Brain Manager**: Live health cards for all 6 `.context/` files with line/word counts, quick-append modal, and inline markdown editor/previewer.
+- **Product Brain & Context Inbox Manager**: Live health cards for all 6 `.context/` files with line/token ceilings, quick-append staging, inline markdown editor/previewer, and a human-gated **Context Inbox** panel to approve/merge or discard proposed patches (`SHA-256` conflict-checked).
 - **Deliverables & Artifacts Hub**: Dual-pane workspace with search, category filtering (PRDs, Stories, Validation, Mockups, Backlog), live markdown preview, in-place editor, and an interactive responsive sandbox iframe (Desktop, Tablet, Mobile) for HTML prototypes.
 - **Functional Dark & Light Theme**: Toggle seamlessly between dark atelier and clean, high-contrast light SaaS modes with zero-flash persistence backed by `localStorage`.
 
@@ -99,10 +100,13 @@ At the center of AI PM Sidekick is a persistent, version-controlled **single sou
 - [`.context/decisions.md`](.context/decisions.md): Append-only immutable Product Decision Log (PDR/ADR) tracking historical trade-offs, rationale, and rejected alternatives.
 - [`.context/.inbox/`](.context/.inbox/README.md): Human-gated staging inbox for proposed updates to protected files (`product.md`, `strategy-and-constraints.md`, `decisions.md`). Merge and compact via `/compact-context`.
 
-### 🛡️ Mechanical Context Gate (`scripts/verify-context-gate.py`)
-Definition skills (`create-prd`, `create-user-stories`, `create-design-brief`) enforce a deterministic two-phase mechanical gate:
-- **Pre-Flight Check (`--mode pre-skill`)**: Verifies required `.context/` files exist, are populated past template placeholders, and stay within the 300-line soft ceiling.
-- **Verify-on-Stop Guard (`--mode verify-stop`)**: Blocks artifact completion if unresolved `[TBD]` or `TODO:` markers remain or required structural sections are missing.
+### 🛡️ Mechanical Context & Lifecycle Gate (`scripts/verify-context-gate.py`)
+Skills and lifecycle hooks enforce deterministic epistemic quality across five execution modes:
+- **Pre-Flight Check (`--mode pre-skill`)**: Dynamically reads `requires.context_files` from skill frontmatter, verifying required `.context/` files exist, are populated past starter placeholders, and stay within the 300-line / 4,000-token soft ceiling.
+- **Verify-on-Stop Guard (`--mode verify-stop`)**: Blocks artifact completion if unresolved `[TBD]`, `TODO:`, `[INSERT ...]`, or `???` markers remain, enforces Gherkin `Given/When/Then` scenarios on Standard/Enterprise user stories, and checks PRD traceability citations (`OUT-*`, `OPP-*`, `PDR-*`, or `.context/*.md`).
+- **Lifecycle Hook Adapter (`--mode hook`)**: Automatic `UserPromptSubmit` hook guard for Claude Code and Antigravity plugins (`hooks.json`).
+- **Post-Turn Guard (`--mode post-turn`)**: `Stop` / Mistral Vibe post-turn check verifying context ceilings and scanning recently authored `docs/**/*.md` deliverables for placeholders.
+- **Repository Parity Linter (`--mode check-repo`)**: CI verification ensuring multi-runtime exports, links, and `.context/.inbox/` governance rules (`scripts/manage-inbox.py`) remain drift-free.
 
 ### 🚫 Strict Asset Separation (Zero Context Contamination)
 To eliminate AI hallucinations:
@@ -172,34 +176,104 @@ Connect the Sidekick directly to your team's production tool stack using the Mod
 
 ---
 
-## 🚀 Quick Start Guide
+## 📦 Plugin Installation & Quick Start Guide
 
-### 1. Initialize Workspace
+You can install **AI PM Sidekick** as a **read-only native plugin** (recommended—zero harness files copied into your application repo) or **clone the repository directly** for standalone PM studio and contributor workflows.
+
+### Option A: Install as a Plugin (Recommended)
+
+#### 1. Claude Code (`.claude-plugin/plugin.json` & `.claude-plugin/marketplace.json`)
 ```bash
-# Standalone mode (launches local web GUI & PM Command Center):
-python3 scripts/init-workspace.py --mode standalone --open
+# From your terminal:
+claude plugin marketplace add abjsyn/ai-pm-sidekick
+claude plugin install ai-pm-sidekick@ai-pm-sidekick
 
-# Embedded mode (scans existing codebase & pre-populates .context/architecture.md):
-python3 scripts/init-workspace.py --mode embedded --tier standard
+# Or inside an interactive Claude Code session:
+/plugin marketplace add abjsyn/ai-pm-sidekick
+/plugin install ai-pm-sidekick@ai-pm-sidekick
 ```
 
-### 2. Configure MCP Credentials
+#### 2. Google Antigravity (`agy` CLI & Desktop App — `.antigravity-plugin/plugin.json`)
 ```bash
-# Run interactive setup wizard for Jira, Confluence, GitHub, Figma, Miro, Notion:
+# Install directly from GitHub (or pass a local clone path):
+agy plugin install https://github.com/abjsyn/ai-pm-sidekick
+
+# Verify installed plugins:
+agy plugin list
+```
+*(Alternatively, open the **Antigravity App → Customizations → Marketplace / Installed** tab to install, toggle, or configure MCP credentials visually.)*
+
+#### 3. Cursor IDE (`.cursor-plugin/plugin.json`)
+- **Marketplace / Settings UI:** Open **Cursor → Customize / Plugins**, install **AI PM Sidekick**, and select **Project** or **User** scope (or import `abjsyn/ai-pm-sidekick` in **Team Dashboard → Plugins & MCPs**).
+- **Local Plugin Folder:** Clone or symlink this repository into `~/.cursor/plugins/local/ai-pm-sidekick`.
+
+#### 4. Web Chat Runtimes (ChatGPT, Claude Projects, Gemini Web)
+- No CLI installation needed: copy [`dist/pm_sidekick_system_prompt.md`](dist/pm_sidekick_system_prompt.md) into your system instructions and paste your `.context/*.md` files into the slots below `<!-- SYSTEM_PROMPT_DYNAMIC_BOUNDARY -->`.
+
+---
+
+### 📂 Initializing Your Target Project Workspace (Plugin Mode)
+
+When installed as a plugin, Sidekick decouples **Plugin Root** (read-only skills, frameworks, sub-agents, templates, and UI) from **Workspace Root** (your product repository or PM folder, resolved in order: `--workspace <dir>` $\rightarrow$ `PM_SIDEKICK_WORKSPACE` $\rightarrow$ current working directory):
+
+```bash
+# Navigate to your software repository or dedicated PM folder:
+cd /path/to/your-project
+
+# 1. Scaffold .context/, .context/.inbox/, docs/, mockups/, and BACKLOG.md in your workspace
+#    (--mode embedded auto-scans package.json, pyproject.toml, Cargo.toml, go.mod, and Dockerfiles):
+python3 <plugin-dir>/scripts/init-workspace.py --mode embedded --tier standard
+
+# 2. Configure workspace .env & MCP configs (Jira, Confluence, Linear, GitHub, Figma, Miro, Notion, Stitch):
+python3 <plugin-dir>/scripts/setup-mcp.py --interactive
+python3 <plugin-dir>/scripts/setup-mcp.py --check
+
+# 3. Launch the PM Command Center Web GUI scoped to your project workspace:
+<plugin-dir>/scripts/gui-run
+# (Or target any folder from anywhere via --workspace /path/to/your-project)
+```
+> 💡 **Where is `<plugin-dir>`?** Typical local plugin paths are `~/.gemini/config/plugins/ai-pm-sidekick` (Antigravity) and `~/.cursor/plugins/local/ai-pm-sidekick` (local Cursor installs). Inside Claude Code and Antigravity sessions, lifecycle hooks resolve `${CLAUDE_PLUGIN_ROOT}` automatically and you can run `/ingest-context`, `/validate-idea`, `/create-prd`, or `/gui-run` directly in chat.
+
+---
+
+### Option B: Clone & Run Directly (Standalone Studio or Contributor Setup)
+
+```bash
+git clone https://github.com/abjsyn/ai-pm-sidekick.git
+cd ai-pm-sidekick
+```
+
+#### 1. Initialize Workspace
+```bash
+# Standalone mode (scaffolds .context/ & launches local PM Command Center on localhost:3000):
+python3 scripts/init-workspace.py --mode standalone --open
+
+# Embedded mode (targets an existing codebase via --workspace or current directory):
+python3 scripts/init-workspace.py --workspace /path/to/your-project --mode embedded --tier standard
+```
+
+#### 2. Configure MCP Credentials
+```bash
+# Run interactive setup wizard for Atlassian (Jira/Confluence), Linear, GitHub, Figma, Miro, Notion & Stitch:
 python3 scripts/setup-mcp.py --interactive
 
-# Audit readiness and verify credentials:
+# Audit readiness and verify safe ${VAR} credential placeholders:
 python3 scripts/setup-mcp.py --check
 ```
 
-### 3. Compile Skills & Multi-Tool Adapters
+#### 3. Compile & Validate Skills, Adapters & Plugin Manifests
 ```bash
+# Compile all runtime adapters and multi-provider plugin manifests:
 python3 scripts/export-skills.py
+
+# Run read-only schema, frontmatter, permission, and plugin manifest validation:
+python3 scripts/export-skills.py --validate
 ```
 This generates native configurations for:
+- **Multi-Provider Plugin Manifests**: `plugin.json` (`agent-plugins.org`), `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, and `hooks.json`
 - **AGY / Gemini**: `.agents/skills/`, `.agents/agents/`, `.gemini/agents/`, and `AGENTS.md`
-- **Cursor IDE**: `.cursor/rules/*.mdc` and `.cursorrules`
-- **Claude Code**: `.claude/commands/*.md`, `.claude/agents/`, `.claude/settings.json`, and `CLAUDE.md`
+- **Cursor IDE**: `.cursor/rules/*.mdc` (including sub-agent companion rules) and `.cursorrules`
+- **Claude Code**: `.claude/commands/*.md`, `.claude/agents/*.md`, `.claude/settings.json`, and `CLAUDE.md`
 - **Mistral Vibe**: `.vibe/hooks.toml`
 - **ChatGPT / Custom GPTs**: `dist/pm_sidekick_system_prompt.md` (with `<!-- SYSTEM_PROMPT_DYNAMIC_BOUNDARY -->` cache tiering)
 - **Web GUI Sidepanel**: `dist/harness-manifest.json` (26 skills, 24 frameworks, 7 context files, 2 isolated sub-agents)

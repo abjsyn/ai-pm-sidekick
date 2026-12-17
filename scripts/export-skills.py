@@ -1057,20 +1057,27 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
         ],
     }
 
+    claude_agents_dir = repo_root / ".claude" / "agents"
+    if claude_agents_dir.is_dir():
+        claude_agent_paths = [
+            f"./.claude/agents/{p.name}" for p in sorted(claude_agents_dir.glob("*.md"))
+        ]
+    else:
+        claude_agent_paths = [
+            f"./agents/{p.name}" for p in sorted((repo_root / "agents").glob("*.md"))
+        ]
+
     claude_plugin = {
         "name": meta["name"],
-        "displayName": meta["displayName"],
         "version": meta["version"],
         "description": meta["description"],
         "license": meta["license"],
         "repository": meta["repository"],
         "homepage": meta["homepage"],
-        "logo": meta["logo"],
         "author": meta["author"],
         "keywords": meta["keywords"],
-        "skills": "./skills/",
-        "agents": "./agents/",
-        "commands": "./.claude/commands/",
+        "skills": "./skills",
+        **({"agents": claude_agent_paths} if claude_agent_paths else {}),
         "hooks": "./hooks.json",
         "mcpServers": "./mcp.json",
     }
@@ -1090,8 +1097,6 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
         "plugins": [
             {
                 "name": meta["name"],
-                "displayName": meta["displayName"],
-                "version": meta["version"],
                 "description": meta["description"],
                 "author": meta["author"],
                 "license": meta["license"],
@@ -1253,16 +1258,138 @@ def validate_plugin_manifests(repo_root: Path = ROOT_DIR) -> list[str]:
     ):
         errs.append(f"❌ '.antigravity-plugin/plugin.json' suggestedPrompts must start with {expected_prefixes}.")
 
+    claude_id_re = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    resolved_root = repo_root.resolve()
+    claude_p = parsed[".claude-plugin/plugin.json"]
+    claude_name = claude_p.get("name")
+    if not isinstance(claude_name, str) or not claude_id_re.fullmatch(claude_name) or ".." in claude_name:
+        errs.append(
+            f"❌ '.claude-plugin/plugin.json' name {claude_name!r} must match ^[A-Za-z0-9][A-Za-z0-9._-]*$ without '..'."
+        )
+
+    claude_path_fields = (
+        "skills",
+        "agents",
+        "commands",
+        "hooks",
+        "mcpServers",
+        "outputStyles",
+        "lspServers",
+        "logo",
+    )
+    for field in claude_path_fields:
+        if field not in claude_p:
+            continue
+        raw_val = claude_p[field]
+        if isinstance(raw_val, str):
+            items = [raw_val]
+        elif isinstance(raw_val, list) and raw_val and all(isinstance(x, str) for x in raw_val):
+            items = raw_val
+        else:
+            errs.append(
+                f"❌ '.claude-plugin/plugin.json' field '{field}' must be a './'-prefixed path string or non-empty list of path strings."
+            )
+            continue
+
+        for item in items:
+            segments = item.replace("\\", "/").split("/")
+            if not item.startswith("./") or ".." in segments:
+                errs.append(
+                    f"❌ '.claude-plugin/plugin.json' field '{field}' path {item!r} must start with './' and contain no '..'."
+                )
+                continue
+            target = (repo_root / item).resolve()
+            if not target.is_relative_to(resolved_root):
+                errs.append(
+                    f"❌ '.claude-plugin/plugin.json' field '{field}' path {item!r} escapes plugin root."
+                )
+                continue
+            if not target.exists():
+                errs.append(
+                    f"❌ '.claude-plugin/plugin.json' field '{field}' target does not exist on disk: {item!r}."
+                )
+                continue
+            if field == "agents":
+                if not item.endswith(".md") or not target.is_file():
+                    errs.append(
+                        f"❌ '.claude-plugin/plugin.json' field 'agents' entry {item!r} must be an existing '.md' file."
+                    )
+            elif field == "skills":
+                if not target.is_dir():
+                    errs.append(
+                        f"❌ '.claude-plugin/plugin.json' field 'skills' entry {item!r} must be an existing directory."
+                    )
+            elif field in ("hooks", "mcpServers"):
+                if not item.endswith(".json") or not target.is_file():
+                    errs.append(
+                        f"❌ '.claude-plugin/plugin.json' field '{field}' entry {item!r} must be an existing '.json' file."
+                    )
+
+    if claude_p.get("hooks") != "./hooks.json":
+        errs.append("❌ '.claude-plugin/plugin.json' field 'hooks' must be './hooks.json'.")
+    if claude_p.get("mcpServers") not in ("./mcp.json", "./.claude/mcp.json"):
+        errs.append("❌ '.claude-plugin/plugin.json' field 'mcpServers' must be './mcp.json' or './.claude/mcp.json'.")
+    if "skills" in claude_p and "commands" in claude_p:
+        cmd_val = claude_p["commands"]
+        cmd_items = [cmd_val] if isinstance(cmd_val, str) else (cmd_val if isinstance(cmd_val, list) else [])
+        if any(".claude/commands" in str(c) for c in cmd_items):
+            errs.append(
+                "❌ '.claude-plugin/plugin.json' declares both 'skills' and '.claude/commands', causing duplicate slash-command registrations."
+            )
+
     mkt = parsed[".claude-plugin/marketplace.json"]
+    mkt_name = mkt.get("name")
+    if not isinstance(mkt_name, str) or not claude_id_re.fullmatch(mkt_name) or ".." in mkt_name:
+        errs.append(
+            f"❌ '.claude-plugin/marketplace.json' name {mkt_name!r} must match ^[A-Za-z0-9][A-Za-z0-9._-]*$ without '..'."
+        )
     plugins_list = mkt.get("plugins")
-    if not isinstance(plugins_list, list) or not plugins_list or not isinstance(plugins_list[0], dict):
-        errs.append("❌ '.claude-plugin/marketplace.json' must define a non-empty 'plugins' array.")
+    if not isinstance(plugins_list, list) or not plugins_list or not all(isinstance(e, dict) for e in plugins_list):
+        errs.append("❌ '.claude-plugin/marketplace.json' must define a non-empty 'plugins' array of objects.")
     else:
-        entry = plugins_list[0]
-        if entry.get("source") != "./":
+        entry_component_keys = ("commands", "agents", "skills", "hooks", "outputStyles", "themes")
+        for idx, entry in enumerate(plugins_list):
+            e_name = entry.get("name")
+            if not isinstance(e_name, str) or not claude_id_re.fullmatch(e_name) or ".." in e_name:
+                errs.append(
+                    f"❌ '.claude-plugin/marketplace.json' plugins[{idx}].name {e_name!r} must match ^[A-Za-z0-9][A-Za-z0-9._-]*$ without '..'."
+                )
+            src = entry.get("source")
+            if isinstance(src, str):
+                src_segments = src.replace("\\", "/").split("/")
+                if not src.startswith("./") or ".." in src_segments:
+                    errs.append(
+                        f"❌ '.claude-plugin/marketplace.json' plugins[{idx}].source {src!r} must start with './' and contain no '..'."
+                    )
+                else:
+                    src_target = (repo_root / src).resolve()
+                    if not src_target.is_relative_to(resolved_root) or not src_target.is_dir():
+                        errs.append(
+                            f"❌ '.claude-plugin/marketplace.json' plugins[{idx}].source {src!r} must resolve to an existing directory inside marketplace root."
+                        )
+            elif not isinstance(src, dict):
+                errs.append(f"❌ '.claude-plugin/marketplace.json' plugins[{idx}].source must be a string or object.")
+
+            if "version" in entry:
+                if entry.get("version") != claude_p.get("version"):
+                    errs.append(
+                        f"❌ '.claude-plugin/marketplace.json' plugins[{idx}].version ({entry.get('version')!r}) conflicts with '.claude-plugin/plugin.json' version ({claude_p.get('version')!r})."
+                    )
+                else:
+                    errs.append(
+                        f"❌ '.claude-plugin/marketplace.json' plugins[{idx}] should omit duplicate 'version' when '.claude-plugin/plugin.json' defines 'version'."
+                    )
+
+            if entry.get("strict") is False and any(k in entry for k in entry_component_keys):
+                errs.append(
+                    f"❌ '.claude-plugin/marketplace.json' plugins[{idx}] cannot set 'strict: false' alongside component fields {entry_component_keys} when '.claude-plugin/plugin.json' exists."
+                )
+
+        entry0 = plugins_list[0]
+        if entry0.get("source") != "./":
             errs.append("❌ '.claude-plugin/marketplace.json' plugins[0].source must be './'.")
-        if entry.get("name") != PLUGIN_METADATA["name"] or entry.get("version") != PLUGIN_METADATA["version"]:
-            errs.append("❌ '.claude-plugin/marketplace.json' plugins[0] name/version must match PLUGIN_METADATA.")
+        if entry0.get("name") != claude_p.get("name") or entry0.get("name") != PLUGIN_METADATA["name"]:
+            errs.append("❌ '.claude-plugin/marketplace.json' plugins[0].name must match '.claude-plugin/plugin.json' and PLUGIN_METADATA.")
 
     cur_p = parsed[".cursor-plugin/plugin.json"]
     for key, expected_val in (

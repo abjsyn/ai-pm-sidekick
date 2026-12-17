@@ -802,6 +802,21 @@ class TestExternalWorkspaceIsolation(unittest.TestCase):
 
 
 class TestMultiProviderPluginManifests(unittest.TestCase):
+    @staticmethod
+    def _seed_manifest_validation_fixture(tmp_root: pathlib.Path, manifest_paths: tuple[str, ...]) -> None:
+        (tmp_root / "assets").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(PLUGIN_ROOT / "assets" / "logo.svg", tmp_root / "assets" / "logo.svg")
+        (tmp_root / "skills").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(PLUGIN_ROOT / "mcp.json", tmp_root / "mcp.json")
+        claude_agents_dst = tmp_root / ".claude" / "agents"
+        claude_agents_dst.mkdir(parents=True, exist_ok=True)
+        for agent_md in sorted((PLUGIN_ROOT / ".claude" / "agents").glob("*.md")):
+            shutil.copy2(agent_md, claude_agents_dst / agent_md.name)
+        for rel in (*manifest_paths, "mcp_config.json", "hooks.json"):
+            dest = tmp_root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(PLUGIN_ROOT / rel, dest)
+
     def test_plugin_metadata_and_generated_manifests_schema_and_version_parity(self):
         exporter = _load_script_module("exporter_imp08", "scripts/export-skills.py")
         meta = exporter.PLUGIN_METADATA
@@ -854,7 +869,7 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
 
         mkt = parsed[".claude-plugin/marketplace.json"]
         self.assertEqual(mkt["plugins"][0]["source"], "./")
-        self.assertEqual(mkt["plugins"][0]["version"], meta["version"])
+        self.assertNotIn("version", mkt["plugins"][0])
 
         cur = parsed[".cursor-plugin/plugin.json"]
         self.assertEqual(cur["skills"], "skills/")
@@ -879,12 +894,7 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
         # Negative test: version mismatch in one manifest is caught by validate_plugin_manifests
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = pathlib.Path(tmp)
-            (tmp_root / "assets").mkdir()
-            shutil.copy2(PLUGIN_ROOT / "assets" / "logo.svg", tmp_root / "assets" / "logo.svg")
-            for rel in (*manifest_paths, "mcp_config.json", "hooks.json"):
-                dest = tmp_root / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(PLUGIN_ROOT / rel, dest)
+            self._seed_manifest_validation_fixture(tmp_root, manifest_paths)
             self.assertEqual(exporter.validate_plugin_manifests(tmp_root), [])
 
             cur_copy = json.loads((tmp_root / ".cursor-plugin" / "plugin.json").read_text(encoding="utf-8"))
@@ -892,6 +902,137 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
             (tmp_root / ".cursor-plugin" / "plugin.json").write_text(json.dumps(cur_copy), encoding="utf-8")
             errs = exporter.validate_plugin_manifests(tmp_root)
             self.assertTrue(any("version" in e.lower() for e in errs), errs)
+
+    def test_claude_code_plugin_and_marketplace_schema_rules(self):
+        exporter = _load_script_module("exporter_claude_schema", "scripts/export-skills.py")
+        claude_p = json.loads((PLUGIN_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        mkt = json.loads((PLUGIN_ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        resolved_root = PLUGIN_ROOT.resolve()
+        id_pattern = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+
+        # 1. agents field (if present) must contain './'-prefixed '.md' file paths existing on disk
+        self.assertEqual(
+            claude_p.get("agents"),
+            [
+                "./.claude/agents/discovery-synthesizer.md",
+                "./.claude/agents/pm-critic.md",
+            ],
+        )
+        if "agents" in claude_p:
+            raw_agents = claude_p["agents"]
+            agent_items = [raw_agents] if isinstance(raw_agents, str) else raw_agents
+            self.assertIsInstance(agent_items, list)
+            self.assertGreater(len(agent_items), 0)
+            for item in agent_items:
+                self.assertIsInstance(item, str)
+                self.assertTrue(item.startswith("./"), f"Agent path must start with './': {item!r}")
+                self.assertTrue(item.endswith(".md"), f"Agent path must end with '.md': {item!r}")
+                self.assertNotIn("..", item.replace("\\", "/").split("/"))
+                target = (PLUGIN_ROOT / item).resolve()
+                self.assertTrue(target.is_relative_to(resolved_root))
+                self.assertTrue(target.is_file(), f"Agent markdown file missing on disk: {item!r}")
+
+        # 2. All path fields in .claude-plugin/plugin.json start with './', contain no '..', and exist on disk
+        path_fields = ("skills", "agents", "commands", "hooks", "mcpServers", "outputStyles", "lspServers", "logo")
+        for field in path_fields:
+            if field not in claude_p:
+                continue
+            raw_val = claude_p[field]
+            items = [raw_val] if isinstance(raw_val, str) else raw_val
+            self.assertIsInstance(items, list)
+            self.assertGreater(len(items), 0)
+            for item in items:
+                self.assertIsInstance(item, str)
+                self.assertTrue(item.startswith("./"), f"{field} path must start with './': {item!r}")
+                self.assertNotIn("..", item.replace("\\", "/").split("/"))
+                target = (PLUGIN_ROOT / item).resolve()
+                self.assertTrue(target.is_relative_to(resolved_root))
+                self.assertTrue(target.exists(), f"{field} path does not exist on disk: {item!r}")
+
+        self.assertEqual(claude_p["skills"], "./skills")
+        self.assertTrue((PLUGIN_ROOT / claude_p["skills"]).is_dir())
+        self.assertEqual(claude_p["hooks"], "./hooks.json")
+        self.assertIn(claude_p["mcpServers"], ("./mcp.json", "./.claude/mcp.json"))
+        self.assertNotIn("commands", claude_p)
+
+        # 3. marketplace.json ID format, alignment with plugin.json, source containment, no version/strict conflicts
+        self.assertRegex(claude_p["name"], id_pattern)
+        self.assertRegex(mkt["name"], id_pattern)
+        self.assertNotIn("..", mkt["name"])
+        self.assertIsInstance(mkt.get("plugins"), list)
+        self.assertGreaterEqual(len(mkt["plugins"]), 1)
+
+        entry_component_keys = ("commands", "agents", "skills", "hooks", "outputStyles", "themes")
+        for entry in mkt["plugins"]:
+            self.assertRegex(entry["name"], id_pattern)
+            self.assertNotIn("..", entry["name"])
+            self.assertEqual(entry["name"], claude_p["name"])
+            if isinstance(entry.get("source"), str):
+                src = entry["source"]
+                self.assertTrue(src.startswith("./"))
+                self.assertNotIn("..", src.replace("\\", "/").split("/"))
+                src_dir = (PLUGIN_ROOT / src).resolve()
+                self.assertTrue(src_dir.is_relative_to(resolved_root))
+                self.assertTrue(src_dir.is_dir())
+            self.assertNotIn("version", entry)
+            if entry.get("strict") is False:
+                for comp_key in entry_component_keys:
+                    self.assertNotIn(comp_key, entry)
+
+        # 4. Negative schema checks via validate_plugin_manifests
+        manifest_paths = (
+            "plugin.json",
+            ".antigravity-plugin/plugin.json",
+            ".claude-plugin/plugin.json",
+            ".claude-plugin/marketplace.json",
+            ".cursor-plugin/plugin.json",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = pathlib.Path(tmp)
+            self._seed_manifest_validation_fixture(tmp_root, manifest_paths)
+            claude_p_path = tmp_root / ".claude-plugin" / "plugin.json"
+            mkt_path = tmp_root / ".claude-plugin" / "marketplace.json"
+
+            # Reject directory path in 'agents'
+            bad_agents = json.loads(claude_p_path.read_text(encoding="utf-8"))
+            bad_agents["agents"] = "./.claude/agents"
+            claude_p_path.write_text(json.dumps(bad_agents), encoding="utf-8")
+            errs_agents = exporter.validate_plugin_manifests(tmp_root)
+            self.assertTrue(any("agents" in e and ".md" in e for e in errs_agents), errs_agents)
+
+            # Reject traversal or missing './' prefix
+            bad_prefix = dict(claude_p, skills="skills")
+            claude_p_path.write_text(json.dumps(bad_prefix), encoding="utf-8")
+            errs_prefix = exporter.validate_plugin_manifests(tmp_root)
+            self.assertTrue(any("start with './'" in e for e in errs_prefix), errs_prefix)
+            claude_p_path.write_text(json.dumps(claude_p), encoding="utf-8")
+
+            # Reject conflicting/duplicate version in marketplace.json entry
+            bad_ver_mkt = json.loads(mkt_path.read_text(encoding="utf-8"))
+            bad_ver_mkt["plugins"][0]["version"] = "9.9.9"
+            mkt_path.write_text(json.dumps(bad_ver_mkt), encoding="utf-8")
+            errs_mkt_ver = exporter.validate_plugin_manifests(tmp_root)
+            self.assertTrue(any("conflicts" in e for e in errs_mkt_ver), errs_mkt_ver)
+
+            # Reject strict: false alongside component fields when plugin.json exists
+            bad_strict_mkt = json.loads(json.dumps(mkt))
+            bad_strict_mkt["plugins"][0]["strict"] = False
+            bad_strict_mkt["plugins"][0]["skills"] = ["./skills"]
+            mkt_path.write_text(json.dumps(bad_strict_mkt), encoding="utf-8")
+            errs_strict = exporter.validate_plugin_manifests(tmp_root)
+            self.assertTrue(any("strict: false" in e for e in errs_strict), errs_strict)
+
+    def test_claude_cli_plugin_validate_if_available(self):
+        claude_bin = shutil.which("claude")
+        if not claude_bin:
+            self.skipTest("claude CLI is not installed in PATH")
+        proc = subprocess.run(
+            [claude_bin, "plugin", "validate", "."],
+            cwd=str(PLUGIN_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_export_skills_validate_cli_passes(self):
         proc = subprocess.run(
