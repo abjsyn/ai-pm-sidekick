@@ -32,7 +32,7 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from _paths import add_workspace_arg, get_plugin_root, get_workspace_dir
+from _paths import add_workspace_arg, get_plugin_root, get_plugin_version, get_workspace_dir
 
 # Read-only harness / plugin assets live strictly under PLUGIN_ROOT
 PLUGIN_ROOT = get_plugin_root()
@@ -1467,7 +1467,11 @@ def execute_ai_call(data):
         }
 
 def get_git_version():
-    """Extracts published version tag from git in PLUGIN_ROOT, falling back to git describe or v0.2.0."""
+    """Returns canonical plugin version from VERSION file, falling back to git tags if missing."""
+    try:
+        return f"v{get_plugin_version(PLUGIN_ROOT)}"
+    except Exception:
+        pass
     try:
         res = subprocess.run(
             ["git", "describe", "--tags", "--abbrev=0"],
@@ -1494,7 +1498,7 @@ def get_git_version():
             return tag
     except Exception:
         pass
-    return "v0.2.0"
+    return "v0.0.0"
 
 def get_env_status():
     env_vars = parse_env_file()
@@ -1914,7 +1918,7 @@ class PMCommandCenterApiHandler(SimpleHTTPRequestHandler):
             env_status = get_env_status()
             mcp_stat = env_status["mcp"]
             return self.send_json({
-                "version": env_status.get("version", "v0.2.0"),
+                "version": env_status.get("version", get_git_version()),
                 "user_name": env_vars.get("USER_NAME", "Paula (Lead PM)"),
                 "user_email": env_vars.get("USER_EMAIL", "paula.pm@company.com"),
                 "persona": env_vars.get("DEFAULT_PERSONA", "paula"),
