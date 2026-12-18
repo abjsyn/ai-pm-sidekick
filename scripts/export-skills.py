@@ -950,7 +950,17 @@ def export_lifecycle_hooks(repo_root: Path):
             "hooks": [
                 {
                     "type": "command",
-                    "command": "python3 scripts/verify-context-gate.py --mode hook --context-dir .context"
+                    "command": "python3 scripts/verify-context-gate.py --mode hook --runtime claude --context-dir .context"
+                }
+            ]
+        }
+    ]
+    hooks_block["Stop"] = [
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": "python3 scripts/verify-context-gate.py --mode post-turn --runtime claude --context-dir .context"
                 }
             ]
         }
@@ -1078,7 +1088,7 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
         "keywords": meta["keywords"],
         "skills": "./skills",
         **({"agents": claude_agent_paths} if claude_agent_paths else {}),
-        "hooks": "./hooks.json",
+        "hooks": "./.claude/hooks.json",
         "mcpServers": "./mcp.json",
     }
 
@@ -1123,6 +1133,7 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
         "skills": "skills/",
         "agents": "agents/",
         "rules": ".cursor/rules/",
+        "hooks": ".cursor/hooks.json",
         "mcpServers": "mcp.json",
     }
 
@@ -1130,7 +1141,24 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
     raw_mcp = json.loads(mcp_src.read_text(encoding="utf-8")) if mcp_src.is_file() else {}
     mcp_config = _sanitize_mcp_config(raw_mcp)
 
-    hooks_config = {
+    agy_hooks_config = {
+        "pm-sidekick-gates": {
+            "PreInvocation": [
+                {
+                    "type": "command",
+                    "command": "python3 scripts/verify-context-gate.py --mode hook --runtime agy",
+                }
+            ],
+            "Stop": [
+                {
+                    "type": "command",
+                    "command": "python3 scripts/verify-context-gate.py --mode post-turn --runtime agy",
+                }
+            ],
+        }
+    }
+
+    claude_hooks_config = {
         "description": "Mechanical context hydration and placeholder verification gates for AI PM Sidekick.",
         "hooks": {
             "UserPromptSubmit": [
@@ -1138,7 +1166,7 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
                     "hooks": [
                         {
                             "type": "command",
-                            "command": 'python3 "${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode hook',
+                            "command": 'python3 "${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode hook --runtime claude',
                         }
                     ]
                 }
@@ -1148,9 +1176,27 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
                     "hooks": [
                         {
                             "type": "command",
-                            "command": 'python3 "${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode post-turn',
+                            "command": 'python3 "${CLAUDE_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode post-turn --runtime claude',
                         }
                     ]
+                }
+            ],
+        },
+    }
+
+    cursor_hooks_config = {
+        "version": 1,
+        "hooks": {
+            "beforeSubmitPrompt": [
+                {
+                    "type": "command",
+                    "command": 'python3 "${CURSOR_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode hook --runtime cursor',
+                }
+            ],
+            "stop": [
+                {
+                    "type": "command",
+                    "command": 'python3 "${CURSOR_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py" --mode post-turn --runtime cursor',
                 }
             ],
         },
@@ -1163,7 +1209,9 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
         ".claude-plugin/marketplace.json": claude_marketplace,
         ".cursor-plugin/plugin.json": cursor_plugin,
         "mcp_config.json": mcp_config,
-        "hooks.json": hooks_config,
+        "hooks.json": agy_hooks_config,
+        ".claude/hooks.json": claude_hooks_config,
+        ".cursor/hooks.json": cursor_hooks_config,
     }
     for rel_path, payload in outputs.items():
         out_path = repo_root / rel_path
@@ -1190,11 +1238,17 @@ def validate_executable_permissions(repo_root: Path = ROOT_DIR) -> list[str]:
 
 
 def validate_plugin_manifests(repo_root: Path = ROOT_DIR) -> list[str]:
-    """Validates all 5 plugin JSON files, mcp_config.json, and hooks.json for schema and version parity."""
+    """Validates all 5 plugin JSON files, mcp_config.json, and runtime hooks configs for schema and version parity."""
     errs = []
     print("\n📦 Checking Multi-Provider Plugin Manifests...")
     parsed: dict[str, dict] = {}
-    all_rel_paths = (*PLUGIN_MANIFEST_REL_PATHS, "mcp_config.json", "hooks.json")
+    all_rel_paths = (
+        *PLUGIN_MANIFEST_REL_PATHS,
+        "mcp_config.json",
+        "hooks.json",
+        ".claude/hooks.json",
+        ".cursor/hooks.json",
+    )
 
     for rel in all_rel_paths:
         fp = repo_root / rel
@@ -1325,8 +1379,8 @@ def validate_plugin_manifests(repo_root: Path = ROOT_DIR) -> list[str]:
                         f"❌ '.claude-plugin/plugin.json' field '{field}' entry {item!r} must be an existing '.json' file."
                     )
 
-    if claude_p.get("hooks") != "./hooks.json":
-        errs.append("❌ '.claude-plugin/plugin.json' field 'hooks' must be './hooks.json'.")
+    if claude_p.get("hooks") != "./.claude/hooks.json":
+        errs.append("❌ '.claude-plugin/plugin.json' field 'hooks' must be './.claude/hooks.json'.")
     if claude_p.get("mcpServers") not in ("./mcp.json", "./.claude/mcp.json"):
         errs.append("❌ '.claude-plugin/plugin.json' field 'mcpServers' must be './mcp.json' or './.claude/mcp.json'.")
     if "skills" in claude_p and "commands" in claude_p:
@@ -1396,6 +1450,7 @@ def validate_plugin_manifests(repo_root: Path = ROOT_DIR) -> list[str]:
         ("skills", "skills/"),
         ("agents", "agents/"),
         ("rules", ".cursor/rules/"),
+        ("hooks", ".cursor/hooks.json"),
         ("mcpServers", "mcp.json"),
     ):
         if cur_p.get(key) != expected_val:
@@ -1407,9 +1462,49 @@ def validate_plugin_manifests(repo_root: Path = ROOT_DIR) -> list[str]:
             if not (isinstance(env_v, str) and re.fullmatch(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", env_v)):
                 errs.append(f"❌ 'mcp_config.json' server '{srv_name}' env '{env_k}' must use ${{VAR}} placeholder.")
 
-    hooks_cfg = parsed["hooks.json"]
-    if not isinstance(hooks_cfg.get("hooks"), dict) or "UserPromptSubmit" not in hooks_cfg["hooks"]:
-        errs.append("❌ 'hooks.json' missing 'hooks.UserPromptSubmit'.")
+    agy_hooks_cfg = parsed["hooks.json"]
+    agy_gate = agy_hooks_cfg.get("pm-sidekick-gates")
+    if not isinstance(agy_gate, dict):
+        errs.append("❌ 'hooks.json' must define top-level named AGY hook 'pm-sidekick-gates'.")
+    else:
+        for ev in ("PreInvocation", "Stop"):
+            handlers = agy_gate.get(ev)
+            if not isinstance(handlers, list) or not handlers or not all(isinstance(h, dict) and isinstance(h.get("command"), str) for h in handlers):
+                errs.append(f"❌ 'hooks.json' AGY hook 'pm-sidekick-gates.{ev}' must be a non-empty flat list of command handlers.")
+            elif not any("--runtime agy" in h.get("command", "") for h in handlers):
+                errs.append(f"❌ 'hooks.json' AGY hook 'pm-sidekick-gates.{ev}' must pass '--runtime agy'.")
+
+    claude_hooks_cfg = parsed[".claude/hooks.json"]
+    claude_hooks_map = claude_hooks_cfg.get("hooks")
+    if not isinstance(claude_hooks_map, dict):
+        errs.append("❌ '.claude/hooks.json' missing 'hooks' object.")
+    else:
+        for ev in ("UserPromptSubmit", "Stop"):
+            groups = claude_hooks_map.get(ev)
+            if not isinstance(groups, list) or not groups:
+                errs.append(f"❌ '.claude/hooks.json' missing 'hooks.{ev}'.")
+                continue
+            cmds = [
+                h.get("command", "")
+                for grp in groups if isinstance(grp, dict)
+                for h in (grp.get("hooks") or []) if isinstance(h, dict)
+            ]
+            if not cmds or not any("--runtime claude" in c for c in cmds):
+                errs.append(f"❌ '.claude/hooks.json' 'hooks.{ev}' must include a command passing '--runtime claude'.")
+
+    cursor_hooks_cfg = parsed[".cursor/hooks.json"]
+    if cursor_hooks_cfg.get("version") != 1:
+        errs.append("❌ '.cursor/hooks.json' must declare 'version': 1.")
+    cursor_hooks_map = cursor_hooks_cfg.get("hooks")
+    if not isinstance(cursor_hooks_map, dict):
+        errs.append("❌ '.cursor/hooks.json' missing 'hooks' object.")
+    else:
+        for ev in ("beforeSubmitPrompt", "stop"):
+            handlers = cursor_hooks_map.get(ev)
+            if not isinstance(handlers, list) or not handlers or not all(isinstance(h, dict) and isinstance(h.get("command"), str) for h in handlers):
+                errs.append(f"❌ '.cursor/hooks.json' missing valid 'hooks.{ev}' handler list.")
+            elif not any("--runtime cursor" in h.get("command", "") for h in handlers):
+                errs.append(f"❌ '.cursor/hooks.json' 'hooks.{ev}' must pass '--runtime cursor'.")
 
     return errs
 

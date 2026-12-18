@@ -104,8 +104,8 @@ At the center of AI PM Sidekick is a persistent, version-controlled **single sou
 Skills and lifecycle hooks enforce deterministic epistemic quality across five execution modes:
 - **Pre-Flight Check (`--mode pre-skill`)**: Dynamically reads `requires.context_files` from skill frontmatter, verifying required `.context/` files exist, are populated past starter placeholders, and stay within the 300-line / 4,000-token soft ceiling.
 - **Verify-on-Stop Guard (`--mode verify-stop`)**: Blocks artifact completion if unresolved `[TBD]`, `TODO:`, `[INSERT ...]`, or `???` markers remain, enforces Gherkin `Given/When/Then` scenarios on Standard/Enterprise user stories, and checks PRD traceability citations (`OUT-*`, `OPP-*`, `PDR-*`, or `.context/*.md`).
-- **Lifecycle Hook Adapter (`--mode hook`)**: Automatic `UserPromptSubmit` hook guard for Claude Code and Antigravity plugins (`hooks.json`).
-- **Post-Turn Guard (`--mode post-turn`)**: `Stop` / Mistral Vibe post-turn check verifying context ceilings and scanning recently authored `docs/**/*.md` deliverables for placeholders.
+- **Lifecycle Hook Adapter (`--mode hook`)**: Multi-runtime prompt gate supporting Claude Code (`UserPromptSubmit` via `.claude/hooks.json` / `.claude/settings.json`), Antigravity (`PreInvocation` via `hooks.json`), and Cursor (`beforeSubmitPrompt` via `.cursor/hooks.json`).
+- **Post-Turn Guard (`--mode post-turn`)**: Multi-runtime `Stop` / post-turn guard verifying context ceilings and scanning recently authored `docs/**/*.md` deliverables for unresolved placeholders across Claude Code (`Stop`), Antigravity (`Stop`), Cursor (`stop`), and Mistral Vibe (`.vibe/hooks.toml`).
 - **Repository Parity Linter (`--mode check-repo`)**: CI verification ensuring multi-runtime exports, links, and `.context/.inbox/` governance rules (`scripts/manage-inbox.py`) remain drift-free.
 
 ### 🚫 Strict Asset Separation (Zero Context Contamination)
@@ -270,10 +270,10 @@ python3 scripts/export-skills.py
 python3 scripts/export-skills.py --validate
 ```
 This generates native configurations for:
-- **Multi-Provider Plugin Manifests**: `plugin.json` (`agent-plugins.org`), `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, and `hooks.json`
-- **AGY / Gemini**: `.agents/skills/`, `.agents/agents/`, `.gemini/agents/`, and `AGENTS.md`
-- **Cursor IDE**: `.cursor/rules/*.mdc` (including sub-agent companion rules) and `.cursorrules`
-- **Claude Code**: `.claude/commands/*.md`, `.claude/agents/*.md`, `.claude/settings.json`, and `CLAUDE.md`
+- **Multi-Provider Plugin Manifests**: `plugin.json` (`agent-plugins.org`), `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, `hooks.json` (AGY), `.claude/hooks.json` (Claude Code), and `.cursor/hooks.json` (Cursor)
+- **AGY / Gemini**: `.agents/skills/`, `.agents/agents/`, `.gemini/agents/`, `hooks.json`, and `AGENTS.md`
+- **Cursor IDE**: `.cursor/rules/*.mdc` (including sub-agent companion rules), `.cursor/hooks.json`, and `.cursorrules`
+- **Claude Code**: `.claude/commands/*.md`, `.claude/agents/*.md`, `.claude/hooks.json`, `.claude/settings.json`, and `CLAUDE.md`
 - **Mistral Vibe**: `.vibe/hooks.toml`
 - **ChatGPT / Custom GPTs**: `dist/pm_sidekick_system_prompt.md` (with `<!-- SYSTEM_PROMPT_DYNAMIC_BOUNDARY -->` cache tiering)
 - **Web GUI Sidepanel**: `dist/harness-manifest.json` (26 skills, 24 frameworks, 7 context files, 2 isolated sub-agents)

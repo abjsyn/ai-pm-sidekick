@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "type": "command",
+        "command": "python3 \"${CURSOR_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py\" --mode hook --runtime cursor"
+      }
+    ],
+    "stop": [
+      {
+        "type": "command",
+        "command": "python3 \"${CURSOR_PLUGIN_ROOT:-.}/scripts/verify-context-gate.py\" --mode post-turn --runtime cursor"
+      }
+    ]
+  }
+}

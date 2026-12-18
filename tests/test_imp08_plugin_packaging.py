@@ -812,7 +812,7 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
         claude_agents_dst.mkdir(parents=True, exist_ok=True)
         for agent_md in sorted((PLUGIN_ROOT / ".claude" / "agents").glob("*.md")):
             shutil.copy2(agent_md, claude_agents_dst / agent_md.name)
-        for rel in (*manifest_paths, "mcp_config.json", "hooks.json"):
+        for rel in (*manifest_paths, "mcp_config.json", "hooks.json", ".claude/hooks.json", ".cursor/hooks.json"):
             dest = tmp_root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(PLUGIN_ROOT / rel, dest)
@@ -838,7 +838,7 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
             ".cursor-plugin/plugin.json",
         )
         parsed = {}
-        for rel in (*manifest_paths, "mcp_config.json", "hooks.json"):
+        for rel in (*manifest_paths, "mcp_config.json", "hooks.json", ".claude/hooks.json", ".cursor/hooks.json"):
             fp = PLUGIN_ROOT / rel
             self.assertTrue(fp.is_file(), f"Missing generated manifest: {rel}")
             raw = fp.read_text(encoding="utf-8")
@@ -875,6 +875,7 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
         self.assertEqual(cur["skills"], "skills/")
         self.assertEqual(cur["agents"], "agents/")
         self.assertEqual(cur["rules"], ".cursor/rules/")
+        self.assertEqual(cur["hooks"], ".cursor/hooks.json")
         self.assertEqual(cur["mcpServers"], "mcp.json")
 
         mcp_cfg = parsed["mcp_config.json"]
@@ -887,9 +888,19 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
                     f"Non-placeholder value in mcp_config.json {srv_name}.{env_k}",
                 )
 
-        hooks_cfg = parsed["hooks.json"]
-        self.assertIn("UserPromptSubmit", hooks_cfg["hooks"])
-        self.assertIn("Stop", hooks_cfg["hooks"])
+        agy_hooks_cfg = parsed["hooks.json"]
+        self.assertIn("pm-sidekick-gates", agy_hooks_cfg)
+        self.assertIn("PreInvocation", agy_hooks_cfg["pm-sidekick-gates"])
+        self.assertIn("Stop", agy_hooks_cfg["pm-sidekick-gates"])
+
+        claude_hooks_cfg = parsed[".claude/hooks.json"]
+        self.assertIn("UserPromptSubmit", claude_hooks_cfg["hooks"])
+        self.assertIn("Stop", claude_hooks_cfg["hooks"])
+
+        cursor_hooks_cfg = parsed[".cursor/hooks.json"]
+        self.assertEqual(cursor_hooks_cfg["version"], 1)
+        self.assertIn("beforeSubmitPrompt", cursor_hooks_cfg["hooks"])
+        self.assertIn("stop", cursor_hooks_cfg["hooks"])
 
         # Negative test: version mismatch in one manifest is caught by validate_plugin_manifests
         with tempfile.TemporaryDirectory() as tmp:
@@ -951,7 +962,7 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
 
         self.assertEqual(claude_p["skills"], "./skills")
         self.assertTrue((PLUGIN_ROOT / claude_p["skills"]).is_dir())
-        self.assertEqual(claude_p["hooks"], "./hooks.json")
+        self.assertEqual(claude_p["hooks"], "./.claude/hooks.json")
         self.assertIn(claude_p["mcpServers"], ("./mcp.json", "./.claude/mcp.json"))
         self.assertNotIn("commands", claude_p)
 
@@ -1044,6 +1055,308 @@ class TestMultiProviderPluginManifests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("Checking Multi-Provider Plugin Manifests", proc.stdout)
         self.assertIn("Checking Executable Script Permissions (0755)", proc.stdout)
+
+
+class TestMultiRuntimeLifecycleHooks(unittest.TestCase):
+    """End-to-end subprocess tests for Claude Code, Antigravity (AGY), and Cursor lifecycle hooks."""
+
+    @staticmethod
+    def _clean_env() -> dict[str, str]:
+        return {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("PM_SIDEKICK_WORKSPACE", "CLAUDE_PLUGIN_ROOT", "CURSOR_PLUGIN_ROOT", "PLUGIN_ROOT")
+        }
+
+    def _run_gate(self, args: list[str], stdin_payload: dict | None = None, extra_env: dict[str, str] | None = None):
+        env = self._clean_env()
+        if extra_env:
+            env.update(extra_env)
+        stdin_text = json.dumps(stdin_payload) if stdin_payload is not None else ""
+        return subprocess.run(
+            [sys.executable, str(PLUGIN_ROOT / "scripts" / "verify-context-gate.py"), *args],
+            cwd=str(PLUGIN_ROOT),  # simulate plugin hook executing from plugin root, not user workspace
+            env=env,
+            input=stdin_text,
+            capture_output=True,
+            text=True,
+        )
+
+    def _setup_workspace(self, tmp_path: pathlib.Path, populated: bool = True) -> pathlib.Path:
+        ws = tmp_path / "user-project"
+        (ws / ".context").mkdir(parents=True)
+        (ws / "docs").mkdir(parents=True)
+        (ws / ".context" / "harness-config.yaml").write_text(
+            "mode: standalone\ndefault_tier: standard\noperating_model: scrum\n",
+            encoding="utf-8",
+        )
+        if populated:
+            _populate_context(ws / ".context")
+        else:
+            (ws / ".context" / "product.md").write_text(
+                "<!-- CONTEXT_STATUS: UNINITIALIZED -->\n# Product\n",
+                encoding="utf-8",
+            )
+        return ws
+
+    def test_claude_code_stop_and_prompt_hooks_strict_schema_and_loop_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = self._setup_workspace(pathlib.Path(tmp), populated=False)
+
+            # 1. UserPromptSubmit blocks uninitialized workspace and approves non-gated prompt
+            p_blk = self._run_gate(
+                ["--mode", "hook", "--runtime", "claude"],
+                stdin_payload={"hook_event_name": "UserPromptSubmit", "cwd": str(ws), "prompt": "/create-prd checkout"},
+            )
+            self.assertEqual(p_blk.returncode, 0, p_blk.stderr)
+            p_blk_json = json.loads(p_blk.stdout)
+            self.assertEqual(p_blk_json["decision"], "block")
+            self.assertIn("create-prd", p_blk_json["reason"])
+
+            p_ok = self._run_gate(
+                ["--mode", "hook", "--runtime", "claude"],
+                stdin_payload={"hook_event_name": "UserPromptSubmit", "cwd": str(ws), "prompt": "hello"},
+            )
+            self.assertEqual(p_ok.returncode, 0, p_ok.stderr)
+            self.assertEqual(json.loads(p_ok.stdout), {"decision": "approve"})
+
+            # 2. Stop hook pass -> {} with exit 0 (never "allow", no extra non-schema keys)
+            (ws / "docs" / "clean_prd.md").write_text(
+                "# Clean PRD\n\n## Objective\nGrounded in `.context/discovery.md` (`OUT-01`).\n",
+                encoding="utf-8",
+            )
+            s_ok = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "claude"],
+                stdin_payload={"hook_event_name": "Stop", "cwd": str(ws), "stop_hook_active": False},
+            )
+            self.assertEqual(s_ok.returncode, 0, s_ok.stderr)
+            s_ok_json = json.loads(s_ok.stdout)
+            self.assertEqual(s_ok_json, {})
+            self.assertNotIn("decision", s_ok_json)
+
+            # 3. Auto-detection without --runtime also selects Claude schema from stdin Stop payload
+            s_auto = self._run_gate(
+                ["--mode", "post-turn"],
+                stdin_payload={"hook_event_name": "Stop", "cwd": str(ws), "stop_hook_active": False},
+            )
+            self.assertEqual(s_auto.returncode, 0, s_auto.stderr)
+            self.assertEqual(json.loads(s_auto.stdout), {})
+
+            # 4. Stop hook block -> {"decision": "block", "reason": "..."} with exit 0 (NOT exit 2)
+            (ws / "docs" / "draft_prd.md").write_text("# Draft PRD\n\nOwner: [TBD]\n", encoding="utf-8")
+            s_blk = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "claude"],
+                stdin_payload={"hook_event_name": "Stop", "cwd": str(ws), "stop_hook_active": False},
+            )
+            self.assertEqual(s_blk.returncode, 0, s_blk.stderr)
+            s_blk_json = json.loads(s_blk.stdout)
+            self.assertEqual(set(s_blk_json.keys()), {"decision", "reason"})
+            self.assertEqual(s_blk_json["decision"], "block")
+            self.assertIn("[TBD]", s_blk_json["reason"])
+
+            # 5. Infinite-loop guard: stop_hook_active=True allows stopping immediately
+            s_loop = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "claude"],
+                stdin_payload={"hook_event_name": "Stop", "cwd": str(ws), "stop_hook_active": True},
+            )
+            self.assertEqual(s_loop.returncode, 0, s_loop.stderr)
+            self.assertEqual(json.loads(s_loop.stdout), {})
+
+            # 6. Ceiling warning surfaces via standard systemMessage field on pass
+            (ws / "docs" / "draft_prd.md").unlink()
+            bloated = ["# Product Context"] + [f"- Fact {i}: real validated discovery insight." for i in range(320)]
+            (ws / ".context" / "product.md").write_text("\n".join(bloated), encoding="utf-8")
+            s_warn = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "claude"],
+                stdin_payload={"hook_event_name": "Stop", "cwd": str(ws), "stop_hook_active": False},
+            )
+            self.assertEqual(s_warn.returncode, 0, s_warn.stderr)
+            s_warn_json = json.loads(s_warn.stdout)
+            self.assertEqual(set(s_warn_json.keys()), {"systemMessage"})
+            self.assertIn("Context ceiling exceeded", s_warn_json["systemMessage"])
+
+    def test_agy_preinvocation_and_stop_hooks_strict_protojson_and_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = self._setup_workspace(pathlib.Path(tmp), populated=False)
+
+            # 1. PreInvocation (invocationNum == 0) blocks uninitialized gated skill with strict protojson
+            p_blk = self._run_gate(
+                ["--mode", "hook", "--runtime", "agy"],
+                stdin_payload={
+                    "hookEventName": "PreInvocation",
+                    "invocationNum": 0,
+                    "cwd": str(ws),
+                    "workspacePaths": [str(ws)],
+                    "lastUserInput": "/create-prd billing",
+                },
+            )
+            self.assertEqual(p_blk.returncode, 0, p_blk.stderr)
+            p_blk_json = json.loads(p_blk.stdout)
+            self.assertEqual(set(p_blk_json.keys()), {"injectSteps", "terminationBehavior"})
+            self.assertEqual(p_blk_json["terminationBehavior"], "terminate")
+            self.assertIn("create-prd", p_blk_json["injectSteps"][0]["errorMessage"]["userMessage"])
+
+            # 2. PreInvocation debounces follow-up model calls (invocationNum > 0)
+            p_debounced = self._run_gate(
+                ["--mode", "hook", "--runtime", "agy"],
+                stdin_payload={
+                    "hookEventName": "PreInvocation",
+                    "invocationNum": 1,
+                    "cwd": str(ws),
+                    "lastUserInput": "/create-prd billing",
+                },
+            )
+            self.assertEqual(p_debounced.returncode, 0, p_debounced.stderr)
+            self.assertEqual(json.loads(p_debounced.stdout), {})
+
+            # 3. Stop hook pass -> {"decision": "allow"} with strict protojson keys
+            (ws / "docs" / "clean_prd.md").write_text("# Clean PRD\n\n## Objective\nGrounded in `.context/discovery.md`.\n", encoding="utf-8")
+            s_ok = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "agy"],
+                stdin_payload={
+                    "hookEventName": "Stop",
+                    "workspacePaths": [str(ws)],
+                    "continuationActive": False,
+                    "terminationReason": "NO_TOOL_CALL",
+                },
+            )
+            self.assertEqual(s_ok.returncode, 0, s_ok.stderr)
+            self.assertEqual(json.loads(s_ok.stdout), {"decision": "allow"})
+
+            # 4. Stop hook block -> {"decision": "continue", "reason": "..."} with strict protojson keys
+            (ws / "docs" / "draft_prd.md").write_text("# Draft PRD\n\nDetails: TODO: fill later\n", encoding="utf-8")
+            s_blk = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "agy"],
+                stdin_payload={
+                    "hookEventName": "Stop",
+                    "cwd": str(ws),
+                    "continuationActive": False,
+                    "terminationReason": "NO_TOOL_CALL",
+                },
+            )
+            self.assertEqual(s_blk.returncode, 0, s_blk.stderr)
+            s_blk_json = json.loads(s_blk.stdout)
+            self.assertEqual(set(s_blk_json.keys()), {"decision", "reason"})
+            self.assertEqual(s_blk_json["decision"], "continue")
+            self.assertIn("TODO:", s_blk_json["reason"])
+
+            # 5. Stop hook guards: continuationActive=True and USER_CANCELED allow stop
+            s_cont = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "agy"],
+                stdin_payload={
+                    "hookEventName": "Stop",
+                    "cwd": str(ws),
+                    "continuationActive": True,
+                    "terminationReason": "NO_TOOL_CALL",
+                },
+            )
+            self.assertEqual(s_cont.returncode, 0, s_cont.stderr)
+            self.assertEqual(json.loads(s_cont.stdout), {"decision": "allow"})
+
+            s_cancel = self._run_gate(
+                ["--mode", "post-turn"],  # verify auto-detection via camelCase AGY payload
+                stdin_payload={
+                    "hookEventName": "Stop",
+                    "cwd": str(ws),
+                    "continuationActive": False,
+                    "terminationReason": "USER_CANCELED",
+                },
+            )
+            self.assertEqual(s_cancel.returncode, 0, s_cancel.stderr)
+            self.assertEqual(json.loads(s_cancel.stdout), {"decision": "allow"})
+
+    def test_cursor_before_submit_prompt_and_stop_hooks_and_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = self._setup_workspace(pathlib.Path(tmp), populated=False)
+
+            # 1. beforeSubmitPrompt blocks uninitialized gated skill and allows plain prompt
+            p_blk = self._run_gate(
+                ["--mode", "hook", "--runtime", "cursor"],
+                stdin_payload={
+                    "hook_event_name": "beforeSubmitPrompt",
+                    "workspace_roots": [str(ws)],
+                    "prompt": "/create-prd checkout",
+                },
+            )
+            self.assertEqual(p_blk.returncode, 0, p_blk.stderr)
+            p_blk_json = json.loads(p_blk.stdout)
+            self.assertIs(p_blk_json["continue"], False)
+            self.assertIn("create-prd", p_blk_json["user_message"])
+
+            p_ok = self._run_gate(
+                ["--mode", "hook", "--runtime", "cursor"],
+                stdin_payload={
+                    "hook_event_name": "beforeSubmitPrompt",
+                    "workspace_roots": [str(ws)],
+                    "prompt": "summarize README",
+                },
+            )
+            self.assertEqual(p_ok.returncode, 0, p_ok.stderr)
+            self.assertEqual(json.loads(p_ok.stdout), {"continue": True})
+
+            # 2. stop pass -> {} with exit 0
+            (ws / "docs" / "clean_prd.md").write_text("# Clean PRD\n\n## Objective\nGrounded in `.context/discovery.md`.\n", encoding="utf-8")
+            s_ok = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "cursor"],
+                stdin_payload={
+                    "hook_event_name": "stop",
+                    "workspace_roots": [str(ws)],
+                    "status": "completed",
+                    "loop_count": 0,
+                },
+            )
+            self.assertEqual(s_ok.returncode, 0, s_ok.stderr)
+            self.assertEqual(json.loads(s_ok.stdout), {})
+
+            # 3. stop block -> {"followup_message": "..."} with exit 0
+            (ws / "docs" / "draft_prd.md").write_text("# Draft PRD\n\nMetrics: ???\n", encoding="utf-8")
+            s_blk = self._run_gate(
+                ["--mode", "post-turn"],  # verify auto-detection via Cursor payload
+                stdin_payload={
+                    "hook_event_name": "stop",
+                    "workspace_roots": [str(ws)],
+                    "status": "completed",
+                    "loop_count": 0,
+                },
+            )
+            self.assertEqual(s_blk.returncode, 0, s_blk.stderr)
+            s_blk_json = json.loads(s_blk.stdout)
+            self.assertEqual(set(s_blk_json.keys()), {"followup_message"})
+            self.assertIn("???", s_blk_json["followup_message"])
+
+            # 4. stop guards: loop_count >= 1 and aborted status return {}
+            s_loop = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "cursor"],
+                stdin_payload={
+                    "hook_event_name": "stop",
+                    "workspace_roots": [str(ws)],
+                    "status": "completed",
+                    "loop_count": 1,
+                },
+            )
+            self.assertEqual(s_loop.returncode, 0, s_loop.stderr)
+            self.assertEqual(json.loads(s_loop.stdout), {})
+
+            s_abort = self._run_gate(
+                ["--mode", "post-turn", "--runtime", "cursor"],
+                stdin_payload={
+                    "hook_event_name": "stop",
+                    "workspace_roots": [str(ws)],
+                    "status": "aborted",
+                    "loop_count": 0,
+                },
+            )
+            self.assertEqual(s_abort.returncode, 0, s_abort.stderr)
+            self.assertEqual(json.loads(s_abort.stdout), {})
+
+    def test_claude_settings_json_registers_both_prompt_and_stop_hooks(self):
+        settings = json.loads((PLUGIN_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        self.assertIn("UserPromptSubmit", settings["hooks"])
+        self.assertIn("Stop", settings["hooks"])
+        prompt_cmd = settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        stop_cmd = settings["hooks"]["Stop"][0]["hooks"][0]["command"]
+        self.assertIn("--mode hook --runtime claude", prompt_cmd)
+        self.assertIn("--mode post-turn --runtime claude", stop_cmd)
 
 
 if __name__ == "__main__":
