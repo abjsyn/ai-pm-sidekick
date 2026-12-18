@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "git_version": "v0.2.0",
-  "generated_at": "2026-12-18T14:10:26.948353",
+  "generated_at": "2026-12-18T15:11:19.262715",
   "skills": [
     {
       "id": "analyze-competitor",
