@@ -192,6 +192,7 @@ claude plugin install ai-pm-sidekick@ai-pm-sidekick
 /plugin marketplace add abjsyn/ai-pm-sidekick
 /plugin install ai-pm-sidekick@ai-pm-sidekick
 ```
+> 🔄 **Enabling Automatic Updates in Claude UI (Recommended):** Third-party GitHub marketplaces default to manual updates in Claude. To receive fixes automatically without terminal commands, run `/plugin` → open the **Marketplaces** tab → select **ai-pm-sidekick** → toggle **Enable auto-update** ON. To pull a new release immediately, click **Update** in the same panel and run `/reload-plugins` (or restart Claude).
 
 #### 2. Google Antigravity (`agy` CLI & Desktop App — `.antigravity-plugin/plugin.json`)
 ```bash

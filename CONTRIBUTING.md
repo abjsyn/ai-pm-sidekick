@@ -172,3 +172,29 @@ python3 -m unittest discover -s tests -p "test_*.py" -v
 *(If you have the Claude Code or Antigravity CLI installed locally, also run `claude plugin validate .` and `agy plugin validate --strict .` when modifying plugin manifest logic.)*
 
 Check `git status` to verify that `.agents/`, `.cursor/rules/`, `.cursor/hooks.json`, `.claude/`, `.gemini/agents/`, `.vibe/`, root router files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`), plugin manifests (`plugin.json`, `.antigravity-plugin/`, `.claude-plugin/`, `.cursor-plugin/`, `mcp_config.json`, `hooks.json`), and `dist/` have been cleanly regenerated.
+
+---
+
+## 🚀 5. Versioning & Automated Rolling Release PRs
+
+The root [`VERSION`](VERSION) file is the single source of truth for the published SemVer (`MAJOR.MINOR.PATCH`). All multi-provider plugin manifests (`plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.antigravity-plugin/plugin.json`, `.cursor-plugin/plugin.json`), `dist/harness-manifest.json`, and the PM Command Center UI badge read from `VERSION` automatically via `scripts/export-skills.py` and `scripts/_paths.py`.
+
+### How Releases Work (`.github/workflows/release-pr.yml`)
+1. **Merge feature/fix PRs into `main`** using Conventional Commits:
+   - `fix:`, `perf:`, `refactor:`, `revert:` $\rightarrow$ **patch** bump (`0.2.0` $\rightarrow$ `0.2.1`)
+   - `feat:` $\rightarrow$ **minor** bump (`0.2.0` $\rightarrow$ `0.3.0`)
+   - `feat!:` or `BREAKING CHANGE:` in commit body $\rightarrow$ **major** bump (`0.2.0` $\rightarrow$ `1.0.0`)
+   - `docs:`, `chore:`, `ci:`, `test:`, `style:` $\rightarrow$ no release bump
+2. **Rolling Release PR (`release/next` $\rightarrow$ `main`)**: On every push to `main`, `.github/workflows/release-pr.yml` runs `scripts/release.py`, updates `VERSION`, `CHANGELOG.md`, and all generated manifests, runs full validation and unit tests, and opens/updates a single rolling PR titled `chore(release): vX.Y.Z`.
+3. **1-Click Publish**: Whenever you are ready to ship (immediately after a hotfix or after batching multiple PRs), click **Merge** on the Release PR. The workflow automatically detects the untagged `VERSION` on `main`, pushes git tag `vX.Y.Z`, and publishes the GitHub Release so Claude UI / Cursor / Antigravity users receive the new version cleanly.
+
+> ⚙️ **One-Time GitHub Repository Setting:** Ensure **Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and approve pull requests"** is enabled so the workflow can open and update the rolling Release PR.
+
+### Local Release Preview / Manual Bump
+```bash
+# Preview what version and changelog notes would be generated from commits since the last tag
+python3 scripts/release.py plan
+
+# Manually apply a bump locally (updates VERSION, CHANGELOG.md, manifests, and runs --validate)
+python3 scripts/release.py apply --bump patch
+```

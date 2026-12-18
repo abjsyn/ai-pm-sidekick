@@ -11,6 +11,7 @@ Compiles canonical skills (`skills/`) and modular frameworks (`frameworks/`) int
 """
 
 import os
+import sys
 import shutil
 import stat
 import re
@@ -18,6 +19,12 @@ import json
 import subprocess
 from pathlib import Path
 from datetime import datetime
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from _paths import SEMVER_RE, get_plugin_version
 
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 SKILLS_DIR = ROOT_DIR / "skills"
@@ -30,7 +37,7 @@ DIST_DIR = ROOT_DIR / "dist"
 PLUGIN_METADATA = {
     "name": "ai-pm-sidekick",
     "displayName": "AI PM Sidekick",
-    "version": "0.2.0",
+    "version": get_plugin_version(ROOT_DIR),
     "description": (
         "Local-first AI Product Management harness with 26 skills, "
         "24 strategy and discovery frameworks, memory inbox governance, and MCP sync."
@@ -108,7 +115,7 @@ GEMINI_TOOL_MAP = {
 }
 
 def get_git_version():
-    """Extracts published version tag from git, falling back to git describe or v0.2.0."""
+    """Extracts published version tag from git, falling back to git describe or v<VERSION>."""
     try:
         res = subprocess.run(
             ["git", "describe", "--tags", "--abbrev=0"],
@@ -135,7 +142,7 @@ def get_git_version():
             return tag
     except Exception:
         pass
-    return "v0.2.0"
+    return f"v{PLUGIN_METADATA['version']}"
 
 CONTEXT_METADATA = {
     "harness-config.yaml": {
@@ -1217,7 +1224,25 @@ def export_plugin_manifests(repo_root: Path = ROOT_DIR):
         out_path = repo_root / rel_path
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    sync_ui_version_badge(repo_root, meta["version"])
     print(f"✅ Exported multi-provider plugin manifests (v{meta['version']}): {', '.join(outputs.keys())}")
+
+
+def sync_ui_version_badge(repo_root: Path = ROOT_DIR, version: str | None = None) -> None:
+    """Keep the fallback static badge in ui/views/pm-command-center.html aligned with VERSION."""
+    ui_html = repo_root / "ui" / "views" / "pm-command-center.html"
+    if not ui_html.is_file():
+        return
+    ver = version or PLUGIN_METADATA["version"]
+    raw = ui_html.read_text(encoding="utf-8")
+    updated, count = re.subn(
+        r'(<span id="app-version-badge"[^>]*>)v[0-9]+\.[0-9]+\.[0-9]+(</span>)',
+        rf"\g<1>v{ver}\g<2>",
+        raw,
+        count=1,
+    )
+    if count and updated != raw:
+        ui_html.write_text(updated, encoding="utf-8")
 
 
 def validate_executable_permissions(repo_root: Path = ROOT_DIR) -> list[str]:
@@ -1287,10 +1312,19 @@ def validate_plugin_manifests(repo_root: Path = ROOT_DIR) -> list[str]:
         else:
             versions.add(ver.strip())
 
+    expected_version = PLUGIN_METADATA["version"]
+    version_file = repo_root / "VERSION"
+    if version_file.is_file():
+        file_ver = version_file.read_text(encoding="utf-8").strip()
+        if not SEMVER_RE.fullmatch(file_ver):
+            errs.append(f"❌ Root 'VERSION' file contains invalid SemVer: {file_ver!r}")
+        else:
+            expected_version = file_ver
+
     if len(names) != 1 or next(iter(names), None) != PLUGIN_METADATA["name"]:
         errs.append(f"❌ Plugin manifest 'name' mismatch across manifests: {sorted(names)} != {PLUGIN_METADATA['name']!r}")
-    if len(versions) != 1 or next(iter(versions), None) != PLUGIN_METADATA["version"]:
-        errs.append(f"❌ Plugin manifest 'version' mismatch across manifests: {sorted(versions)} != {PLUGIN_METADATA['version']!r}")
+    if len(versions) != 1 or next(iter(versions), None) != expected_version:
+        errs.append(f"❌ Plugin manifest 'version' mismatch across manifests: {sorted(versions)} != {expected_version!r}")
 
     root_p = parsed["plugin.json"]
     if root_p.get("$schema") != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json":

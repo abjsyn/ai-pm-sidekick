@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 from pathlib import Path
 
+SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+
 __all__ = [
+    "SEMVER_RE",
     "get_plugin_root",
+    "get_plugin_version",
     "get_workspace_dir",
     "get_plugin_data_dir",
     "add_workspace_arg",
@@ -17,6 +22,18 @@ __all__ = [
 def get_plugin_root() -> Path:
     """Return the read-only plugin/harness root containing templates, skills, frameworks, and dist."""
     return Path(__file__).resolve().parent.parent
+
+
+def get_plugin_version(plugin_root: Path | None = None) -> str:
+    """Read and validate the canonical SemVer string from the root VERSION file."""
+    root = Path(plugin_root).resolve() if plugin_root is not None else get_plugin_root()
+    version_file = root / "VERSION"
+    if not version_file.is_file():
+        raise FileNotFoundError(f"Canonical VERSION file not found at {version_file}")
+    version = version_file.read_text(encoding="utf-8").strip()
+    if not SEMVER_RE.fullmatch(version):
+        raise ValueError(f"Invalid SemVer in {version_file}: {version!r} (expected MAJOR.MINOR.PATCH)")
+    return version
 
 
 def get_workspace_dir(cli_arg: str | None = None) -> Path:

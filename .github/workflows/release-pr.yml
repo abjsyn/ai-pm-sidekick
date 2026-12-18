@@ -1,0 +1,146 @@
+name: Release PR & Publish
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "SemVer bump override (defaults to Conventional Commit auto-detection)"
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-pr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Rolling Release PR / Publish Tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (full history & tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Check whether HEAD has an untagged VERSION
+        id: check_release
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          out = subprocess.check_output(
+              ["python3", "scripts/release.py", "check-release-commit", "--format", "json"],
+              text=True,
+          )
+          data = json.loads(out)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"needs_tag={'true' if data['needs_tag'] else 'false'}\n")
+              fh.write(f"version={data['version']}\n")
+              fh.write(f"tag={data['tag']}\n")
+          print(out)
+          PY
+
+      - name: Tag and publish GitHub Release (after Release PR merge)
+        if: steps.check_release.outputs.needs_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ steps.check_release.outputs.version }}
+          RELEASE_TAG: ${{ steps.check_release.outputs.tag }}
+        run: |
+          git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG"
+          git push origin "$RELEASE_TAG"
+
+          python3 scripts/release.py notes --version "$RELEASE_VERSION" > /tmp/release-notes.md
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "AI PM Sidekick $RELEASE_TAG" \
+              --notes-file /tmp/release-notes.md
+          fi
+
+          # Clean up rolling release branch if it still exists
+          git push origin --delete release/next 2>/dev/null || true
+
+      - name: Plan next release from commits since latest tag
+        if: steps.check_release.outputs.needs_tag != 'true'
+        id: plan
+        env:
+          BUMP_OVERRIDE: ${{ inputs.bump || 'auto' }}
+        run: |
+          python3 scripts/release.py plan --bump "$BUMP_OVERRIDE" --format json > /tmp/release-plan.json
+          python3 - <<'PY'
+          import json, os
+          with open("/tmp/release-plan.json", encoding="utf-8") as fh:
+              plan = json.load(fh)
+          with open("/tmp/release-pr-body.md", "w", encoding="utf-8") as fh:
+              fh.write(plan["pr_body"])
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"should_release={'true' if plan['should_release'] else 'false'}\n")
+              fh.write(f"next_version={plan['next_version']}\n")
+              fh.write(f"pr_title={plan['pr_title']}\n")
+          print(json.dumps({k: v for k, v in plan.items() if k != "pr_body"}, indent=2))
+          PY
+
+      - name: Prepare rolling release/next branch & validate
+        if: steps.check_release.outputs.needs_tag != 'true' && steps.plan.outputs.should_release == 'true'
+        env:
+          BUMP_OVERRIDE: ${{ inputs.bump || 'auto' }}
+          NEXT_VERSION: ${{ steps.plan.outputs.next_version }}
+          PR_TITLE: ${{ steps.plan.outputs.pr_title }}
+        run: |
+          git checkout -B release/next
+          python3 scripts/release.py apply --bump "$BUMP_OVERRIDE"
+          python3 -m unittest discover -s tests -p "test_*.py"
+
+          git add -u
+          git add VERSION CHANGELOG.md
+
+          if git diff --cached --quiet; then
+            echo "No staged release changes to commit."
+            exit 0
+          fi
+
+          git commit -m "$PR_TITLE"
+          git push --force origin release/next
+
+      - name: Open or update Rolling Release PR
+        if: steps.check_release.outputs.needs_tag != 'true' && steps.plan.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_TITLE: ${{ steps.plan.outputs.pr_title }}
+        run: |
+          EXISTING_PR="$(gh pr list --head release/next --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" \
+              --title "$PR_TITLE" \
+              --body-file /tmp/release-pr-body.md
+            echo "Updated existing Release PR #$EXISTING_PR ($PR_TITLE)"
+          else
+            gh pr create \
+              --base main \
+              --head release/next \
+              --title "$PR_TITLE" \
+              --body-file /tmp/release-pr-body.md
+            echo "Opened new Release PR ($PR_TITLE)"
+          fi
