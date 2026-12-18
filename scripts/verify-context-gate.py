@@ -8,14 +8,16 @@ Supports four modes:
   2. --mode verify-stop: Verifies generated PRD/User Story artifacts do not contain unresolved
                          placeholder tokens ([TBD], TODO:, [INSERT ...], ???), enforces Gherkin
                          Given/When/Then scenarios on user stories, and grounding citations on PRDs.
-  3. --mode hook       : Claude Code UserPromptSubmit hook adapter. Reads hook JSON from stdin,
-                         checks required .context/* files when a gated skill is invoked, and
-                         emits Claude Code schema-compliant {"decision": "approve" | "block"}.
+  3. --mode hook       : Multi-runtime prompt-submission hook adapter (Claude Code UserPromptSubmit,
+                         Antigravity PreInvocation, Cursor beforeSubmitPrompt). Reads hook JSON from
+                         stdin, checks required .context/* files when a gated skill is invoked, and
+                         emits runtime-native JSON with exit code 0.
   4. --mode check-repo : Deterministic CI & repository parity linter checking multi-runtime export
                          parity, hardcoded developer paths (/home/...), broken relative Markdown
                          links, and references to deleted legacy sync-* skills.
-  5. --mode post-turn  : Post-turn lifecycle guard checking populated .context/*.md ceilings and
-                         scanning recently modified docs/**/*.md deliverables for placeholders.
+  5. --mode post-turn  : Post-turn / Stop lifecycle guard checking populated .context/*.md ceilings
+                         and scanning recently modified docs/**/*.md deliverables for placeholders.
+                         Supports Claude Code Stop, Antigravity Stop, Cursor stop, and CLI/Vibe.
 """
 from __future__ import annotations
 
@@ -303,78 +305,197 @@ def extract_invoked_skills(prompt: str, known_skills: dict[str, list[str]]) -> l
     return matched
 
 
+def detect_hook_runtime(
+    payload: dict[str, object],
+    mode: str,
+    explicit_runtime: str = "auto",
+) -> str:
+    """Determines hook runtime protocol ('claude', 'agy', 'cursor', or 'cli')."""
+    if explicit_runtime and explicit_runtime != "auto":
+        return explicit_runtime
+
+    if payload:
+        agy_keys = {
+            "hookEventName",
+            "conversationId",
+            "workspacePaths",
+            "invocationNum",
+            "lastUserInput",
+            "continuationActive",
+            "terminationReason",
+        }
+        if any(k in payload for k in agy_keys):
+            return "agy"
+
+        hook_event = payload.get("hook_event_name")
+        cursor_keys = {"cursor_version", "workspace_roots", "generation_id", "loop_count"}
+        if any(k in payload for k in cursor_keys) or hook_event in ("beforeSubmitPrompt", "stop"):
+            return "cursor"
+
+        claude_keys = {"stop_hook_active", "session_id", "transcript_path"}
+        if any(k in payload for k in claude_keys) or hook_event in ("UserPromptSubmit", "Stop"):
+            return "claude"
+
+    if (os.environ.get("CLAUDE_PLUGIN_ROOT") or "").strip():
+        return "claude"
+    if (os.environ.get("CURSOR_PLUGIN_ROOT") or "").strip():
+        return "cursor"
+
+    return "claude" if mode == "hook" else "cli"
+
+
+def _extract_payload_cwd(payload: dict[str, object]) -> str | None:
+    cwd = payload.get("cwd")
+    if isinstance(cwd, str) and cwd.strip():
+        return cwd.strip()
+    for list_key in ("workspacePaths", "workspace_roots"):
+        roots = payload.get(list_key)
+        if isinstance(roots, list):
+            for entry in roots:
+                if isinstance(entry, str) and entry.strip():
+                    return entry.strip()
+    return None
+
+
+def _resolve_hook_workspace_and_context(
+    payload: dict[str, object],
+    context_dir: pathlib.Path | None = None,
+    workspace_arg: str | None = None,
+) -> tuple[pathlib.Path, pathlib.Path]:
+    hook_cwd = _extract_payload_cwd(payload)
+    has_env_ws = bool((os.environ.get("PM_SIDEKICK_WORKSPACE") or "").strip())
+
+    if workspace_arg is not None or has_env_ws:
+        ws_dir = get_workspace_dir(workspace_arg)
+    elif hook_cwd:
+        ws_dir = pathlib.Path(hook_cwd).expanduser().resolve()
+    else:
+        ws_dir = get_workspace_dir(None)
+
+    if context_dir is None:
+        resolved_ctx = (ws_dir / ".context").resolve()
+    elif context_dir.is_absolute():
+        resolved_ctx = context_dir.resolve()
+    elif workspace_arg is not None or has_env_ws:
+        resolved_ctx = (ws_dir / context_dir).resolve()
+    elif hook_cwd:
+        candidate = pathlib.Path(hook_cwd).expanduser() / context_dir
+        if candidate.exists() or not context_dir.exists():
+            resolved_ctx = candidate.resolve()
+        else:
+            resolved_ctx = context_dir.resolve()
+    else:
+        resolved_ctx = context_dir.resolve()
+
+    return ws_dir, resolved_ctx
+
+
 def check_hook(
     context_dir: pathlib.Path | None = None,
     explicit_skill: str = "",
     workspace_arg: str | None = None,
+    runtime: str = "auto",
+    hook_payload: dict[str, object] | None = None,
 ) -> int:
-    payload = read_hook_payload()
-    cwd = payload.get("cwd")
-    has_env_ws = bool((os.environ.get("PM_SIDEKICK_WORKSPACE") or "").strip())
+    payload = read_hook_payload() if hook_payload is None else hook_payload
+    active_runtime = detect_hook_runtime(payload, mode="hook", explicit_runtime=runtime)
+    _, resolved_context_dir = _resolve_hook_workspace_and_context(
+        payload,
+        context_dir=context_dir,
+        workspace_arg=workspace_arg,
+    )
 
-    if context_dir is None:
-        if workspace_arg is not None or has_env_ws:
-            ws_dir = get_workspace_dir(workspace_arg)
-        elif isinstance(cwd, str) and cwd.strip():
-            ws_dir = pathlib.Path(cwd.strip()).expanduser().resolve()
-        else:
-            ws_dir = get_workspace_dir(None)
-        context_dir = ws_dir / ".context"
-    elif not context_dir.is_absolute():
-        if workspace_arg is not None or has_env_ws:
-            context_dir = (get_workspace_dir(workspace_arg) / context_dir).resolve()
-        elif isinstance(cwd, str) and cwd.strip() and not context_dir.exists():
-            candidate = pathlib.Path(cwd.strip()).expanduser() / context_dir
-            if candidate.exists():
-                context_dir = candidate.resolve()
-            else:
-                context_dir = (get_workspace_dir(None) / context_dir).resolve()
-        else:
-            context_dir = context_dir.resolve()
+    # Antigravity PreInvocation fires before every model call; only gate at turn start (invocationNum == 0).
+    if active_runtime == "agy":
+        inv_num = payload.get("invocationNum")
+        if isinstance(inv_num, int) and inv_num != 0:
+            print(json.dumps({}))
+            return 0
 
     known_skills = load_skill_requirements(PLUGIN_ROOT)
 
     if explicit_skill:
         skills_to_check = [explicit_skill] if explicit_skill in known_skills else []
     else:
-        prompt = payload.get("prompt", "")
-        skills_to_check = extract_invoked_skills(prompt if isinstance(prompt, str) else "", known_skills)
+        if active_runtime == "agy":
+            raw_prompt = payload.get("lastUserInput")
+            if not isinstance(raw_prompt, str):
+                raw_prompt = payload.get("prompt", "")
+        else:
+            raw_prompt = payload.get("prompt", "")
+        skills_to_check = extract_invoked_skills(raw_prompt if isinstance(raw_prompt, str) else "", known_skills)
 
     if not skills_to_check:
-        print(json.dumps({"decision": "approve"}))
+        if active_runtime == "agy":
+            print(json.dumps({}))
+        elif active_runtime == "cursor":
+            print(json.dumps({"continue": True}))
+        else:
+            print(json.dumps({"decision": "approve"}))
         return 0
 
     blocked_skills: list[str] = []
     all_failures: list[str] = []
     for skill in skills_to_check:
-        failures, _ = check_missing_context(skill, context_dir)
+        failures, _ = check_missing_context(skill, resolved_context_dir)
         if failures:
             blocked_skills.append(skill)
             all_failures.extend(failures)
 
     if all_failures:
+        block_reason = (
+            f"Epistemic Gate Blocked Execution ({', '.join(blocked_skills)}): "
+            + "; ".join(all_failures)
+            + " Populate the missing .context/ files or run /ingest-context before invoking this skill."
+        )
+        if active_runtime == "agy":
+            print(
+                json.dumps(
+                    {
+                        "injectSteps": [
+                            {
+                                "errorMessage": {
+                                    "userMessage": block_reason,
+                                }
+                            }
+                        ],
+                        "terminationBehavior": "terminate",
+                    }
+                )
+            )
+        elif active_runtime == "cursor":
+            print(
+                json.dumps(
+                    {
+                        "continue": False,
+                        "user_message": block_reason,
+                    }
+                )
+            )
+        else:
+            print(
+                json.dumps(
+                    {
+                        "decision": "block",
+                        "reason": block_reason,
+                    }
+                )
+            )
+        return 0
+
+    if active_runtime == "agy":
+        print(json.dumps({}))
+    elif active_runtime == "cursor":
+        print(json.dumps({"continue": True}))
+    else:
         print(
             json.dumps(
                 {
-                    "decision": "block",
-                    "reason": (
-                        f"Epistemic Gate Blocked Execution ({', '.join(blocked_skills)}): "
-                        + "; ".join(all_failures)
-                        + " Populate the missing .context/ files or run /ingest-context before invoking this skill."
-                    ),
+                    "decision": "approve",
+                    "reason": f"Context verified for {', '.join(skills_to_check)}",
                 }
             )
         )
-        return 0
-
-    print(
-        json.dumps(
-            {
-                "decision": "approve",
-                "reason": f"Context verified for {', '.join(skills_to_check)}",
-            }
-        )
-    )
     return 0
 
 
@@ -467,17 +588,68 @@ def check_verify_stop(artifact_path: pathlib.Path, artifact_type: str = "auto") 
 
 
 def check_post_turn(
-    context_dir: pathlib.Path,
+    context_dir: pathlib.Path | None = None,
     artifact_path: pathlib.Path | None = None,
     artifact_type: str = "auto",
     recent_seconds: int = 30,
     workspace_dir: pathlib.Path | None = None,
+    runtime: str = "cli",
+    workspace_arg: str | None = None,
+    hook_payload: dict[str, object] | None = None,
 ) -> int:
-    """Post-turn lifecycle guard checking populated context ceilings and recent deliverables."""
-    max_lines, max_tokens, chars_per_token = _read_compaction_limits(context_dir)
+    """Post-turn / Stop lifecycle guard checking populated context ceilings and recent deliverables."""
+    if hook_payload is not None:
+        payload = hook_payload
+    elif runtime != "cli":
+        payload = read_hook_payload()
+    else:
+        payload = {}
+
+    active_runtime = detect_hook_runtime(payload, mode="post-turn", explicit_runtime=runtime)
+
+    # Guard against infinite Stop/continuation loops and aborted/canceled turns
+    if active_runtime == "claude" and bool(payload.get("stop_hook_active")):
+        print(json.dumps({}))
+        return 0
+    if active_runtime == "agy":
+        term_reason = payload.get("terminationReason")
+        if bool(payload.get("continuationActive")) or (
+            isinstance(term_reason, str) and term_reason and term_reason != "NO_TOOL_CALL"
+        ):
+            print(json.dumps({"decision": "allow"}))
+            return 0
+    if active_runtime == "cursor":
+        loop_count = payload.get("loop_count", 0)
+        status = payload.get("status")
+        if (isinstance(loop_count, int) and loop_count >= 1) or (
+            isinstance(status, str) and status and status != "completed"
+        ):
+            print(json.dumps({}))
+            return 0
+
+    if active_runtime != "cli":
+        ws_dir, resolved_context_dir = _resolve_hook_workspace_and_context(
+            payload,
+            context_dir=context_dir,
+            workspace_arg=workspace_arg,
+        )
+        workspace_root = ws_dir
+    else:
+        if context_dir is None:
+            ws_dir = workspace_dir.resolve() if workspace_dir is not None else get_workspace_dir(workspace_arg)
+            resolved_context_dir = (ws_dir / ".context").resolve()
+        else:
+            if not context_dir.is_absolute() and workspace_dir is not None:
+                resolved_context_dir = (workspace_dir.resolve() / context_dir).resolve()
+            else:
+                resolved_context_dir = context_dir.resolve()
+            ws_dir = workspace_dir.resolve() if workspace_dir is not None else resolved_context_dir.parent
+        workspace_root = ws_dir
+
+    max_lines, max_tokens, chars_per_token = _read_compaction_limits(resolved_context_dir)
     warnings: list[str] = []
-    if context_dir.is_dir():
-        for ctx_file in sorted(context_dir.glob("*.md")):
+    if resolved_context_dir.is_dir():
+        for ctx_file in sorted(resolved_context_dir.glob("*.md")):
             try:
                 raw = ctx_file.read_text(encoding="utf-8")
             except Exception:
@@ -498,7 +670,6 @@ def check_post_turn(
     if artifact_path is not None:
         return check_verify_stop(artifact_path, artifact_type=artifact_type)
 
-    workspace_root = workspace_dir.resolve() if workspace_dir is not None else context_dir.resolve().parent
     docs_dir = workspace_root / "docs"
     checked_artifacts: list[str] = []
     violations: list[str] = []
@@ -519,8 +690,63 @@ def check_post_turn(
                 if matches:
                     violations.append(f"{md_file.relative_to(workspace_root)}: {label} ({len(matches)}x)")
 
+    if active_runtime == "claude":
+        if violations:
+            claude_block: dict[str, object] = {
+                "decision": "block",
+                "reason": (
+                    "Post-Turn Guard Vetoed: Recently modified deliverable contains unresolved placeholders: "
+                    + "; ".join(violations)
+                    + ". Resolve all placeholders before finishing."
+                ),
+            }
+            if warnings:
+                claude_block["systemMessage"] = "Context ceiling warning: " + " ".join(warnings)
+            print(json.dumps(claude_block))
+            return 0
+        claude_pass: dict[str, object] = {}
+        if warnings:
+            claude_pass["systemMessage"] = "Context ceiling warning: " + " ".join(warnings)
+        print(json.dumps(claude_pass))
+        return 0
+
+    if active_runtime == "agy":
+        if violations:
+            print(
+                json.dumps(
+                    {
+                        "decision": "continue",
+                        "reason": (
+                            "Post-Turn Guard Vetoed: Recently modified deliverable contains unresolved placeholders: "
+                            + "; ".join(violations)
+                            + ". Resolve all placeholders before finishing."
+                        ),
+                    }
+                )
+            )
+            return 0
+        print(json.dumps({"decision": "allow"}))
+        return 0
+
+    if active_runtime == "cursor":
+        if violations:
+            print(
+                json.dumps(
+                    {
+                        "followup_message": (
+                            "Post-Turn Guard Vetoed: Recently modified deliverable contains unresolved placeholders: "
+                            + "; ".join(violations)
+                            + ". Please resolve all placeholders before finishing."
+                        )
+                    }
+                )
+            )
+            return 0
+        print(json.dumps({}))
+        return 0
+
     if violations:
-        payload: dict[str, object] = {
+        cli_block: dict[str, object] = {
             "decision": "block",
             "mode": "post-turn",
             "checked_artifacts": checked_artifacts,
@@ -528,8 +754,8 @@ def check_post_turn(
             "violations": violations,
         }
         if warnings:
-            payload["warnings"] = warnings
-        print(json.dumps(payload, indent=2))
+            cli_block["warnings"] = warnings
+        print(json.dumps(cli_block, indent=2))
         return 2
 
     out: dict[str, object] = {
@@ -774,6 +1000,8 @@ def main() -> int:
     parser.add_argument("--repo-root", type=str, default=None, help="Repository root for check-repo mode (defaults to PLUGIN_ROOT)")
     parser.add_argument("--recent-seconds", type=int, default=30,
                         help="Time window (seconds) for scanning recent docs/**/*.md artifacts in post-turn mode")
+    parser.add_argument("--runtime", choices=["auto", "cli", "claude", "agy", "cursor"], default="auto",
+                        help="Hook output runtime schema for hook/post-turn modes (default: auto)")
     parser.add_argument("--strict-ceiling", action="store_true",
                         help="Block pre-skill when context files exceed 300-line / token soft ceilings")
     args = parser.parse_args()
@@ -807,17 +1035,20 @@ def main() -> int:
         return check_verify_stop(_resolve_in_workspace(args.artifact, workspace_dir), artifact_type=args.artifact_type)
 
     if args.mode == "hook":
-        hook_ctx = None if args.context_dir is None else context_dir
-        return check_hook(hook_ctx, args.skill, workspace_arg=args.workspace)
+        raw_ctx = pathlib.Path(args.context_dir).expanduser() if args.context_dir is not None else None
+        return check_hook(raw_ctx, args.skill, workspace_arg=args.workspace, runtime=args.runtime)
 
     if args.mode == "post-turn":
         art = _resolve_in_workspace(args.artifact, workspace_dir) if args.artifact else None
+        raw_ctx = pathlib.Path(args.context_dir).expanduser() if args.context_dir is not None else None
         return check_post_turn(
-            context_dir,
+            raw_ctx,
             artifact_path=art,
             artifact_type=args.artifact_type,
             recent_seconds=args.recent_seconds,
             workspace_dir=workspace_dir,
+            runtime=args.runtime,
+            workspace_arg=args.workspace,
         )
 
     return 0

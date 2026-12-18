@@ -118,10 +118,10 @@ python3 scripts/export-skills.py
 ```
 
 This single command automatically compiles and validates:
-- **Multi-Provider Plugin Manifests**: `plugin.json`, `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, and `hooks.json`.
-- **Google Antigravity / Gemini**: Native skills in `.agents/skills/`, sub-agents in `.agents/agents/` & `.gemini/agents/`, and root `AGENTS.md`.
-- **Cursor IDE**: Scoped rules in `.cursor/rules/*.mdc` and global instructions in `.cursorrules`.
-- **Claude Code**: Slash commands in `.claude/commands/*.md`, sub-agents in `.claude/agents/*.md`, hooks in `.claude/settings.json`, and `CLAUDE.md`.
+- **Multi-Provider Plugin Manifests**: `plugin.json`, `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, `hooks.json` (AGY), `.claude/hooks.json` (Claude Code), and `.cursor/hooks.json` (Cursor).
+- **Google Antigravity / Gemini**: Native skills in `.agents/skills/`, sub-agents in `.agents/agents/` & `.gemini/agents/`, native lifecycle hooks in `hooks.json`, and root `AGENTS.md`.
+- **Cursor IDE**: Scoped rules in `.cursor/rules/*.mdc`, lifecycle hooks in `.cursor/hooks.json`, and global instructions in `.cursorrules`.
+- **Claude Code**: Slash commands in `.claude/commands/*.md`, sub-agents in `.claude/agents/*.md`, lifecycle hooks in `.claude/hooks.json` & `.claude/settings.json`, and `CLAUDE.md`.
 - **Mistral Vibe**: Post-turn lifecycle hook in `.vibe/hooks.toml`.
 - **Universal Prompt Bundle**: `dist/pm_sidekick_system_prompt.md` for ChatGPT, Claude Projects, or Gemini Web.
 - **GUI Manifest**: `dist/harness-manifest.json` for live dynamic sidepanel navigation.

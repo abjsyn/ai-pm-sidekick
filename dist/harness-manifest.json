@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "0.2.0",
   "git_version": "v0.2.0",
-  "generated_at": "2026-12-09T11:47:24.813488",
+  "generated_at": "2026-12-18T14:10:26.948353",
   "skills": [
     {
       "id": "analyze-competitor",

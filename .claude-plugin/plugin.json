@@ -23,6 +23,6 @@
     "./.claude/agents/discovery-synthesizer.md",
     "./.claude/agents/pm-critic.md"
   ],
-  "hooks": "./hooks.json",
+  "hooks": "./.claude/hooks.json",
   "mcpServers": "./mcp.json"
 }

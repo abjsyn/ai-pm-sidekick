@@ -5,7 +5,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 scripts/verify-context-gate.py --mode hook --context-dir .context"
+            "command": "python3 scripts/verify-context-gate.py --mode hook --runtime claude --context-dir .context"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 scripts/verify-context-gate.py --mode post-turn --runtime claude --context-dir .context"
           }
         ]
       }

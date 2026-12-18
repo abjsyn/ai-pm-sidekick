@@ -550,6 +550,7 @@ def copy_runtime_adapters(target_dir: Path, adapter_target: str = "all", force: 
         ],
         "cursor": [
             (".cursor/rules", ".cursor/rules"),
+            (".cursor/hooks.json", ".cursor/hooks.json"),
             (".cursorrules", ".cursorrules"),
         ],
     }
